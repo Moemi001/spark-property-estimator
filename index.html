@@ -1,0 +1,1913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#16181d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Spark">
+<title>Spark Estimator</title>
+<link rel="manifest" href="data:application/json;charset=utf-8,%7B%22name%22%3A%22Spark%20Estimator%22%2C%22short_name%22%3A%22Spark%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%2316181d%22%2C%22theme_color%22%3A%22%2316181d%22%2C%22orientation%22%3A%22portrait%22%2C%22icons%22%3A%5B%5D%7D">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+:root{
+  --bg:#101216; --bg2:#191c22; --bg3:#21252e;
+  --surface:#f6f4ef; --surface2:#efece5; --surface3:#e9e5dc;
+  --ink:#17191f; --ink-2:#3a3f4a; --ink-soft:#6b7280; --ink-faint:#9aa0ab;
+  --line:#e6e0d6; --line-soft:#efeae1; --line2:#2a2e37; --line3:#343a45;
+  --accent:#d45101; --accent-2:#ef6516; --accent-deep:#a83f00; --accent-soft:#fbe7d8; --accent-glow:rgba(212,81,1,.32);
+  --good:#15823f; --good-soft:#e3f2e8; --bad:#c4400f; --bad-soft:#fbe5dd; --warn:#bf8410; --warn-soft:#f9efd8;
+  --sev-low:#15823f; --sev-med:#bf8410; --sev-high:#d4571a; --sev-crit:#c0341a;
+  --paper:#fefdfb;
+  --r:16px; --r-lg:20px; --r-sm:11px; --r-xs:8px;
+  /* layered shadow ladder */
+  --sh-1:0 1px 2px rgba(16,18,22,.04), 0 1px 1px rgba(16,18,22,.03);
+  --sh-2:0 2px 4px rgba(16,18,22,.05), 0 4px 12px rgba(16,18,22,.05);
+  --sh-3:0 4px 8px rgba(16,18,22,.06), 0 10px 24px rgba(16,18,22,.08);
+  --sh-4:0 12px 28px rgba(16,18,22,.12), 0 4px 10px rgba(16,18,22,.08);
+  --sh-accent:0 6px 20px var(--accent-glow);
+  --shadow:var(--sh-2);
+  --shadow-lift:var(--sh-4);
+  --ease:cubic-bezier(.22,1,.36,1);
+  --ease-spring:cubic-bezier(.34,1.56,.64,1);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overscroll-behavior:none}
+body{
+  font-family:"Inter","SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:var(--bg);color:var(--ink);letter-spacing:-.006em;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+  text-rendering:optimizeLegibility;
+}
+.numeric{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1,"ss01" 1,"cv05" 1;letter-spacing:-.02em}
+
+/* ====== SHELL ====== */
+#app{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+
+/* Topbar — instrument header */
+.topbar{
+  background:linear-gradient(165deg,#22262f 0%,#16191f 60%,#101216 100%);
+  color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 18px 14px;
+  display:flex;align-items:center;gap:12px;position:relative;z-index:5;
+  border-bottom:1px solid var(--line2);
+  box-shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 4px 18px rgba(0,0,0,.3);
+}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.brand svg,.brand img{width:auto;height:28px;flex:none;filter:drop-shadow(0 2px 6px var(--accent-glow))}
+.brand-name{font-weight:800;font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:#fff}
+.brand-accent{color:var(--accent-2)}
+.proj-pill{
+  margin-left:auto;display:flex;align-items:center;gap:8px;
+  background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.04));
+  border:1px solid rgba(255,255,255,.12);
+  padding:8px 13px;border-radius:999px;font-size:12.5px;font-weight:600;color:#eceae4;
+  max-width:48%;cursor:pointer;transition:.2s var(--ease);
+  box-shadow:0 1px 0 rgba(255,255,255,.06) inset, 0 2px 8px rgba(0,0,0,.2);
+}
+.proj-pill:active{transform:scale(.97);background:rgba(255,255,255,.14)}
+.proj-pill .dot{width:7px;height:7px;border-radius:50%;background:var(--accent-2);flex:none;box-shadow:0 0 8px var(--accent-glow);animation:livedot 2.4s var(--ease) infinite}
+@keyframes livedot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.82)}}
+.proj-pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj-pill .chev{opacity:.5;font-size:10px}
+
+/* Tabs — engraved segmented */
+.tabs{display:flex;background:#0c0e12;border-bottom:1px solid var(--line2);padding:0 8px;position:relative;z-index:4}
+.tab{
+  flex:1;background:none;border:none;color:#727784;font-family:inherit;
+  font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  padding:13px 4px 12px;cursor:pointer;position:relative;transition:color .2s var(--ease);
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+}
+.tab svg{width:19px;height:19px;stroke-width:2;transition:transform .25s var(--ease-spring)}
+.tab.on{color:#fff}
+.tab.on svg{transform:translateY(-1px) scale(1.06);color:var(--accent-2)}
+.tab:active svg{transform:scale(.9)}
+.tab.on::after{
+  content:"";position:absolute;left:50%;bottom:0;transform:translateX(-50%);
+  width:30px;height:3px;background:linear-gradient(90deg,var(--accent),var(--accent-2));
+  border-radius:3px 3px 0 0;box-shadow:0 0 12px var(--accent-glow);
+}
+
+/* Work surface */
+.surface{flex:1;overflow-y:auto;background:var(--surface);-webkit-overflow-scrolling:touch;position:relative;min-height:0}
+/* estimate tab: scroll area + pinned dock as flex column */
+.estimate-wrap{flex:1;display:flex;flex-direction:column;min-height:0}
+.surface::before{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px);
+  background-size:100% 30px;mask:linear-gradient(180deg,transparent,#000 40px);
+}
+.pad{padding:16px 14px 24px;position:relative}
+
+/* Status strip (legacy slim — kept, restyled) */
+.statusrow{
+  display:flex;align-items:center;gap:11px;margin-bottom:16px;
+  font-size:12px;color:var(--ink-soft);font-weight:600;
+}
+.statusrow .prog{flex:1;height:7px;background:var(--surface3);border-radius:999px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.08)}
+.statusrow .prog i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));width:0;transition:width .6s var(--ease);box-shadow:0 0 8px var(--accent-glow)}
+.statusrow b{color:var(--ink);font-weight:800}
+
+/* ====== SECTIONS (accordion) ====== */
+.sect{
+  background:var(--paper);border:1px solid var(--line-soft);border-radius:var(--r-lg);
+  margin-bottom:14px;overflow:hidden;box-shadow:var(--sh-2);
+  transition:box-shadow .35s var(--ease),transform .35s var(--ease),border-color .35s var(--ease);
+}
+.sect.open{box-shadow:var(--sh-3);border-color:var(--line)}
+.sect.complete{border-color:rgba(21,130,63,.32)}
+.sect-head{
+  display:flex;align-items:center;gap:12px;padding:16px 14px;cursor:pointer;
+  user-select:none;position:relative;background:var(--paper);
+  transition:background .2s var(--ease);
+}
+.sect-head::before{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
+  background:linear-gradient(180deg,var(--accent),var(--accent-2));
+  opacity:0;transition:opacity .3s var(--ease);
+}
+.sect.open .sect-head::before{opacity:1}
+.sect-head:active{background:var(--surface)}
+.sect-ix{
+  font-size:10px;font-weight:800;color:var(--ink-faint);letter-spacing:.08em;
+  width:16px;flex:none;font-variant-numeric:tabular-nums;transition:color .3s var(--ease);
+}
+.sect.open .sect-ix{color:var(--accent)}
+.sect-icon{
+  width:40px;height:40px;border-radius:12px;
+  background:linear-gradient(150deg,var(--bg3),var(--ink));color:#fff;
+  display:flex;align-items:center;justify-content:center;flex:none;
+  box-shadow:0 4px 12px rgba(16,18,22,.22), 0 1px 0 rgba(255,255,255,.08) inset;
+  transition:transform .4s var(--ease-spring);
+}
+.sect.open .sect-icon{transform:scale(1.04) rotate(-2deg)}
+.sect.complete .sect-icon{background:linear-gradient(150deg,#1aa251,#127a39)}
+.sect-icon svg{width:20px;height:20px;stroke-width:1.9}
+.sect-titles{flex:1;min-width:0}
+.sect-name{font-weight:750;font-size:16px;letter-spacing:-.015em;color:var(--ink);line-height:1.15}
+.sect-meta{font-size:11.5px;color:var(--ink-soft);margin-top:3px;font-weight:550;display:flex;align-items:center;gap:7px}
+.sect-meta .dotsep{width:3px;height:3px;border-radius:50%;background:var(--ink-faint)}
+.sect-meta .cmplt{color:var(--good);font-weight:700;display:inline-flex;align-items:center;gap:3px}
+.sect-meta .cmplt svg{width:11px;height:11px;stroke-width:3}
+.sect-sum{text-align:right;flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.sect-sum .amt{font-weight:850;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.sect-sum .amt.zero{color:var(--ink-faint);font-weight:700}
+.sect-ring{width:32px;height:32px;flex:none;display:flex;align-items:center;justify-content:center}
+.sect-ring svg{display:block;overflow:visible}
+.sect-chev{width:20px;flex:none;display:flex;justify-content:center;color:var(--ink-faint);transition:transform .35s var(--ease-spring)}
+.sect.open .sect-chev{transform:rotate(90deg);color:var(--accent)}
+.sect-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s var(--ease);background:linear-gradient(180deg,var(--surface),var(--surface2))}
+.sect.open .sect-body{grid-template-rows:1fr;border-top:1px solid var(--line-soft)}
+.sect-body>.sect-inner{overflow:hidden;min-height:0}
+
+/* groups */
+.grp{border-bottom:1px solid var(--line-soft)}
+.grp:last-child{border-bottom:none}
+.grp-head{
+  display:flex;align-items:center;gap:11px;padding:13px 16px;cursor:pointer;user-select:none;
+  transition:background .18s var(--ease);
+}
+.grp-head:active{background:var(--surface3)}
+.grp-tick{
+  width:20px;height:20px;border-radius:7px;border:1.5px solid var(--line);flex:none;
+  display:flex;align-items:center;justify-content:center;background:var(--paper);
+  transition:.3s var(--ease-spring);box-shadow:var(--sh-1);
+}
+.grp-tick.some{background:linear-gradient(150deg,var(--accent-2),var(--accent));border-color:var(--accent);color:#fff;box-shadow:0 2px 8px var(--accent-glow)}
+.grp-tick svg{width:12px;height:12px;stroke-width:3.2}
+.grp-name{font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2);flex:1}
+.grp-count{font-size:10.5px;font-weight:800;color:#fff;background:linear-gradient(150deg,var(--accent-2),var(--accent));padding:3px 9px;border-radius:999px;box-shadow:0 2px 6px var(--accent-glow);letter-spacing:.02em}
+.grp-count.none{color:var(--ink-faint);background:var(--surface3);box-shadow:none;font-weight:700}
+.grp-chev{color:var(--ink-faint);font-size:11px;transition:transform .3s var(--ease-spring)}
+.grp.open .grp-chev{transform:rotate(90deg);color:var(--accent)}
+.grp-items{display:none;padding:4px 11px 13px}
+.grp.open .grp-items{display:block}
+.grp.open .grp-items>.row,.grp.open .grp-items>.additem{animation:reveal .42s var(--ease) backwards}
+.grp.open .grp-items>*:nth-child(1){animation-delay:.02s}
+.grp.open .grp-items>*:nth-child(2){animation-delay:.06s}
+.grp.open .grp-items>*:nth-child(3){animation-delay:.10s}
+.grp.open .grp-items>*:nth-child(4){animation-delay:.14s}
+.grp.open .grp-items>*:nth-child(5){animation-delay:.18s}
+.grp.open .grp-items>*:nth-child(6){animation-delay:.22s}
+.grp.open .grp-items>*:nth-child(7){animation-delay:.26s}
+.grp.open .grp-items>*:nth-child(n+8){animation-delay:.30s}
+@keyframes reveal{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+
+/* section completion celebration */
+.sect.celebrate{animation:sectflash .7s var(--ease)}
+@keyframes sectflash{0%{box-shadow:var(--sh-2)}25%{box-shadow:0 0 0 2px rgba(21,130,63,.5),0 8px 26px rgba(21,130,63,.28)}100%{box-shadow:var(--sh-3)}}
+.sect.celebrate .sect-icon{animation:iconpop .6s var(--ease-spring)}
+@keyframes iconpop{0%{transform:scale(1)}40%{transform:scale(1.18) rotate(6deg)}100%{transform:scale(1.04)}}
+.burst{position:absolute;left:36px;top:50%;width:0;height:0;pointer-events:none;z-index:5}
+.burst i{position:absolute;left:0;top:0;width:7px;height:7px;border-radius:2px;opacity:0;animation:confetti .9s var(--ease) forwards}
+@keyframes confetti{0%{opacity:1;transform:translate(0,0) scale(1) rotate(0)}100%{opacity:0;transform:translate(var(--tx),var(--ty)) scale(.3) rotate(160deg)}}
+
+/* ====== REPAIR CARD ====== */
+.row{
+  display:flex;align-items:center;gap:10px;padding:12px 12px;border-radius:14px;
+  background:var(--paper);border:1px solid var(--line-soft);
+  box-shadow:var(--sh-1);position:relative;overflow:hidden;
+  transition:transform .28s var(--ease),box-shadow .28s var(--ease),border-color .28s var(--ease),background .28s var(--ease);
+}
+.row+.row{margin-top:8px}
+.row::before{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:3px;
+  background:var(--sev,transparent);opacity:.0;transition:opacity .3s var(--ease);
+}
+.row.on{
+  border-color:var(--accent);
+  background:linear-gradient(180deg,#fff,var(--accent-soft) 380%);
+  box-shadow:var(--sh-2),0 0 0 1px var(--accent) inset;
+  transform:translateY(-1px);
+}
+.row.on::before{opacity:1}
+.row:active{transform:scale(.99)}
+.row.pop{animation:rowpop .5s var(--ease-spring)}
+@keyframes rowpop{0%{transform:scale(1)}30%{transform:scale(1.018);box-shadow:var(--sh-3),0 0 0 1px var(--accent) inset}100%{transform:translateY(-1px) scale(1)}}
+.cbx{
+  width:26px;height:26px;border-radius:9px;border:2px solid var(--line);flex:none;
+  display:flex;align-items:center;justify-content:center;background:var(--surface);
+  cursor:pointer;transition:.3s var(--ease-spring);position:relative;
+}
+.cbx.on{background:linear-gradient(150deg,var(--accent-2),var(--accent));border-color:var(--accent);box-shadow:0 3px 10px var(--accent-glow)}
+.cbx svg{width:14px;height:14px;stroke-width:3.4;color:#fff;opacity:0;transform:scale(.3) rotate(-12deg);transition:.32s var(--ease-spring)}
+.cbx.on svg{opacity:1;transform:scale(1) rotate(0)}
+.cbx.on::after{content:"";position:absolute;inset:-6px;border-radius:12px;border:2px solid var(--accent);opacity:0;animation:cbxring .55s var(--ease) forwards}
+@keyframes cbxring{0%{opacity:.6;transform:scale(.6)}100%{opacity:0;transform:scale(1.25)}}
+.row-mid{flex:1 1 auto;min-width:128px;display:flex;flex-direction:column;gap:4px}
+.row-name{font-size:14px;font-weight:650;color:var(--ink);line-height:1.22;letter-spacing:-.01em;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row-name .newtag{display:inline-block;color:var(--accent);font-size:9px;font-weight:850;letter-spacing:.04em;vertical-align:middle;margin-left:5px;background:var(--accent-soft);padding:1px 5px;border-radius:4px}
+.sev-chip{font-size:8.5px;font-weight:850;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:5px;flex:none}
+.sev-chip.low{color:var(--sev-low);background:var(--good-soft)}
+.sev-chip.med{color:var(--sev-med);background:var(--warn-soft)}
+.sev-chip.high{color:var(--sev-high);background:var(--accent-soft)}
+.sev-chip.crit{color:#fff;background:linear-gradient(150deg,#d4571a,#c0341a)}
+.row-sub{font-size:11.5px;color:var(--ink-soft);font-weight:550;display:flex;align-items:center;gap:7px;min-width:0}
+.row-sub .ppu{color:var(--accent);font-weight:750;font-variant-numeric:tabular-nums;flex:none}
+.row-sub .row-sub-unit{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* quantity controls */
+.qwrap{flex:none;display:flex;align-items:center;gap:7px}
+.line-amt{font-weight:850;font-size:14px;min-width:56px;text-align:right;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.02em;transition:transform .3s var(--ease-spring)}
+.line-amt.bump{animation:amtbump .5s var(--ease-spring)}
+@keyframes amtbump{0%{transform:scale(1)}35%{transform:scale(1.16);color:var(--accent)}100%{transform:scale(1)}}
+
+/* stepper for count items */
+.step{display:flex;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:11px;overflow:hidden;box-shadow:var(--sh-1)}
+.step button{
+  width:32px;height:34px;border:none;background:none;color:var(--ink);font-size:19px;
+  font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s var(--ease);
+}
+.step button:active{background:linear-gradient(150deg,var(--accent-2),var(--accent));color:#fff;transform:scale(.9)}
+.step input{
+  width:36px;height:34px;border:none;background:none;text-align:center;
+  font-family:inherit;font-size:14px;font-weight:800;color:var(--ink);
+  font-variant-numeric:tabular-nums;-moz-appearance:textfield;
+}
+.step input::-webkit-outer-spin-button,.step input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+
+/* measure field for area/length items */
+.meas{display:flex;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:11px;overflow:hidden;box-shadow:var(--sh-1);transition:border-color .2s var(--ease),box-shadow .2s var(--ease)}
+.meas:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.meas input{
+  width:50px;height:34px;border:none;background:none;text-align:right;padding:0 5px;
+  font-family:inherit;font-size:14px;font-weight:800;color:var(--ink);
+  font-variant-numeric:tabular-nums;-moz-appearance:textfield;
+}
+.meas input::-webkit-outer-spin-button,.meas input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.meas .un{font-size:9px;font-weight:800;color:var(--ink-soft);padding:0 8px 0 1px;text-transform:uppercase;letter-spacing:.03em}
+
+/* per-row tools */
+.row-tools{display:flex;gap:0;margin-left:0}
+.row-tools button{
+  width:26px;height:26px;border:none;background:none;border-radius:8px;color:var(--ink-faint);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.18s var(--ease);
+}
+.row-tools button:active{background:var(--surface3);color:var(--accent);transform:scale(.9)}
+.row-tools svg{width:15px;height:15px;stroke-width:2}
+
+/* price override inline */
+.ovr{display:none;padding:0 10px 12px 50px}
+.row.editing + .ovr{display:flex;gap:9px;align-items:center;animation:reveal .3s var(--ease)}
+.ovr label{font-size:10px;font-weight:800;text-transform:uppercase;color:var(--ink-soft);letter-spacing:.06em}
+.ovr input{
+  width:96px;border:1px solid var(--line);background:var(--paper);border-radius:10px;
+  padding:9px 11px;font-family:inherit;font-weight:750;font-size:13px;color:var(--ink);box-shadow:var(--sh-1);
+}
+.ovr input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.ovr .rst{font-size:11px;color:var(--accent);font-weight:750;background:none;border:none;cursor:pointer}
+
+/* add custom item button */
+.additem{
+  width:100%;margin-top:8px;padding:13px;border:1.5px dashed var(--line);
+  background:var(--surface);border-radius:12px;color:var(--ink-soft);font-family:inherit;
+  font-size:12px;font-weight:750;cursor:pointer;display:flex;align-items:center;
+  justify-content:center;gap:7px;letter-spacing:.02em;transition:.2s var(--ease);
+}
+.additem:active{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);transform:scale(.99)}
+.additem svg{width:15px;height:15px;stroke-width:2.5}
+
+/* ====== ESTIMATE DOCK — premium floating summary (centerpiece) ====== */
+.dock{
+  flex:none;position:relative;z-index:40;
+  background:linear-gradient(168deg,#262b34 0%,#171a20 52%,#0d0f13 100%);
+  border-top:1px solid var(--line3);
+  padding:14px 16px calc(env(safe-area-inset-bottom) + 13px);
+  box-shadow:0 -16px 48px rgba(0,0,0,.46), 0 -1px 0 rgba(255,255,255,.06) inset;
+}
+.dock::before{
+  content:"";position:absolute;left:0;right:0;top:-1px;height:1px;
+  background:linear-gradient(90deg,transparent,var(--accent-glow),transparent);
+}
+.dock-main{display:flex;align-items:flex-end;gap:14px;margin-bottom:12px}
+.dock-tot{flex:1;min-width:0}
+.dock-tot .lab{font-size:9.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#8b909d;margin-bottom:4px;display:flex;align-items:center;gap:7px}
+.dock-tot .lab .live{width:6px;height:6px;border-radius:50%;background:var(--good);box-shadow:0 0 8px rgba(21,130,63,.7);animation:livedot 2s infinite}
+.dock-tot .val{font-size:38px;font-weight:850;color:#fff;line-height:.92;letter-spacing:-.03em;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;position:relative}
+.dock-tot .val .c{color:var(--accent-2);font-size:25px;margin-right:2px;font-weight:800}
+.dock-tot .val.pulse{animation:valpulse .6s var(--ease-spring)}
+@keyframes valpulse{0%{transform:scale(1)}28%{transform:scale(1.045);filter:drop-shadow(0 0 20px var(--accent-glow))}100%{transform:scale(1)}}
+.dock-tot .sub{font-size:11.5px;color:#9298a3;margin-top:6px;font-weight:600;letter-spacing:.01em;transition:color .3s}
+.dock-tot .sub.over{color:var(--accent-2)}
+.export{
+  flex:none;background:linear-gradient(150deg,var(--accent-2),var(--accent));color:#fff;border:none;border-radius:14px;
+  padding:14px 18px;font-family:inherit;font-weight:800;font-size:13.5px;cursor:pointer;
+  display:flex;align-items:center;gap:8px;letter-spacing:.02em;
+  box-shadow:0 6px 22px var(--accent-glow), 0 1px 0 rgba(255,255,255,.22) inset;
+  transition:transform .15s var(--ease-spring),box-shadow .2s;
+}
+.export:active{transform:scale(.93)}
+.export svg{width:18px;height:18px;stroke-width:2.4}
+.meter-bar{height:7px;background:rgba(255,255,255,.07);border-radius:999px;overflow:hidden;margin-bottom:13px;position:relative;box-shadow:inset 0 1px 2px rgba(0,0,0,.32)}
+.meter-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));width:0;transition:width .7s var(--ease);box-shadow:0 0 12px var(--accent-glow);border-radius:999px}
+.dock-chips{display:flex;gap:8px}
+.dchip{flex:1;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:9px 11px;min-width:0}
+.dchip-l{font-size:8.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#787e8a;margin-bottom:5px}
+.dchip-v{font-size:12px;font-weight:800;color:#fff;display:flex;align-items:center;gap:6px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dchip-dot{width:7px;height:7px;border-radius:50%;flex:none;box-shadow:0 0 6px currentColor}
+
+/* deal quality strip in dock */
+.dq{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07);
+  border-radius:12px;padding:8px 12px;margin-bottom:12px;cursor:pointer;transition:background .2s var(--ease)}
+.dq:active{background:rgba(255,255,255,.09)}
+.dq-ring{width:26px;height:26px;flex:none;display:flex;align-items:center;justify-content:center}
+.dq-l{font-size:9px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8b909d;flex:none}
+.dq-v{font-size:16px;font-weight:850;letter-spacing:-.02em;flex:none}
+.dq-v span{font-size:10px;font-weight:700;opacity:.65;margin-left:1px}
+.dq-v.pulse{animation:valpulse .55s var(--ease-spring)}
+.dq-b{flex:1;min-width:0;font-size:11px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.dq-go{width:14px;flex:none;color:#6b7280;display:flex}
+.dq-go svg{width:13px;height:13px}
+
+/* deal intelligence card (deal tab) */
+.di-card{background:linear-gradient(165deg,#232831,#13161b);border-radius:var(--r-lg);padding:17px;
+  margin-bottom:12px;position:relative;overflow:hidden;border:1px solid var(--line3);
+  box-shadow:var(--sh-3), 0 1px 0 rgba(255,255,255,.05) inset}
+.di-card::after{content:"";position:absolute;right:-50px;top:-50px;width:170px;height:170px;
+  background:radial-gradient(circle,var(--band-glow,var(--accent-glow)),transparent 70%);opacity:.45;pointer-events:none}
+.di-top{display:flex;align-items:center;gap:16px;position:relative;z-index:1}
+.di-ring{width:76px;height:76px;flex:none;position:relative}
+.di-ring .hs-num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.di-ring .hs-num b{font-size:25px;font-weight:850;color:#fff;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.di-ring .hs-num span{font-size:9px;font-weight:750;color:#7d828d;margin-top:1px}
+.di-meta{flex:1;min-width:0}
+.di-reasons{margin:7px 0 0;padding:0;list-style:none}
+.di-reasons li{font-size:11.5px;color:#aab0bb;font-weight:550;line-height:1.5;padding-left:14px;position:relative}
+.di-reasons li::before{content:"";position:absolute;left:2px;top:7px;width:5px;height:5px;border-radius:50%;background:var(--accent-2)}
+.di-grid .dcard{padding:12px 13px}
+.dv-sub{font-size:9.5px;font-weight:700;color:var(--ink-faint);margin-left:5px;letter-spacing:.02em;text-transform:uppercase}
+.di-empty{display:flex;align-items:center;gap:13px;background:var(--paper);border:1.5px dashed var(--line);
+  border-radius:var(--r);padding:15px 16px;color:var(--ink-soft);margin-bottom:6px}
+.di-empty svg{width:26px;height:26px;stroke-width:1.7;flex:none;color:var(--accent)}
+.di-empty p{font-size:12.5px;font-weight:600;line-height:1.45;margin:0}
+
+/* guidance enhancements */
+.ipf-go{cursor:pointer;border-radius:10px;margin:-6px;padding:6px;transition:background .18s var(--ease)}
+.ipf-go:active{background:var(--surface2)}
+.ipf-go-arrow{display:inline-flex;vertical-align:-2px;margin-left:4px;color:var(--accent)}
+.ipf-go-arrow svg{width:13px;height:13px;stroke-width:2.6}
+.ipf-r{font-size:10.5px;font-weight:650;color:var(--ink-soft);margin-top:4px;line-height:1.35}
+.ipf-r.hot{color:var(--sev-high);font-weight:750}
+.ipf-r svg{color:var(--sev-high)}
+
+/* per-item photo evidence */
+.photobadge{display:inline-flex;align-items:center;gap:3px;border:none;cursor:pointer;
+  background:var(--surface3);color:var(--ink-2);font-family:inherit;font-size:10px;font-weight:800;
+  padding:2px 7px;border-radius:999px;font-variant-numeric:tabular-nums;transition:.18s var(--ease)}
+.photobadge.empty{background:none;border:1px dashed var(--line);color:var(--ink-faint);padding:1px 6px}
+.photobadge svg{width:11px;height:11px;stroke-width:2.2}
+.photobadge:active{background:var(--accent-soft);color:var(--accent)}
+.sect-foot{padding:4px 11px 13px}
+.sect-foot .additem{margin-top:0}
+.additem.sect-remove{border-style:solid;border-color:var(--line);color:var(--ink-faint)}
+.additem.sect-remove:active{border-color:var(--bad);color:var(--bad);background:var(--bad-soft)}
+
+/* deselect settle + section flash */
+.row.unpop{animation:rowunpop .4s var(--ease)}
+@keyframes rowunpop{0%{transform:scale(.985);opacity:.75}100%{transform:scale(1);opacity:1}}
+.sect-sum .amt.amt-flash{animation:amtflash .8s var(--ease)}
+@keyframes amtflash{0%{color:var(--accent);text-shadow:0 0 14px var(--accent-glow)}100%{color:var(--ink);text-shadow:none}}
+
+/* desktop hover states — pointer devices only */
+@media (hover:hover){
+  .row:hover{box-shadow:var(--sh-2);border-color:var(--line);transform:translateY(-1px)}
+  .row.on:hover{box-shadow:var(--sh-3),0 0 0 1px var(--accent) inset}
+  .sect-head:hover{background:var(--surface)}
+  .grp-head:hover{background:var(--surface2)}
+  .tab:hover{color:#c7ccd6}
+  .tab.on:hover{color:#fff}
+  .export:hover{box-shadow:0 8px 26px var(--accent-glow), 0 1px 0 rgba(255,255,255,.25) inset;transform:translateY(-1px)}
+  .dq:hover{background:rgba(255,255,255,.08)}
+  .cbx:hover{border-color:var(--accent)}
+  .row-tools button:hover{background:var(--surface3);color:var(--accent)}
+  .additem:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .proj-pill:hover{background:rgba(255,255,255,.12)}
+  .pcard:hover{box-shadow:var(--sh-3)}
+  .photobadge:hover{background:var(--accent-soft);color:var(--accent)}
+  .ipf-go:hover{background:var(--surface2)}
+}
+
+/* cost-impact fly-in chip */
+.costfly{
+  position:fixed;z-index:200;pointer-events:none;
+  font-size:15px;font-weight:850;font-variant-numeric:tabular-nums;letter-spacing:-.02em;
+  padding:6px 12px;border-radius:999px;color:#fff;
+  background:linear-gradient(150deg,var(--accent-2),var(--accent));
+  box-shadow:0 8px 22px var(--accent-glow);
+  animation:costfly 1s var(--ease) forwards;
+}
+.costfly.minus{background:linear-gradient(150deg,#6b7280,#4b5563);box-shadow:0 8px 22px rgba(0,0,0,.3)}
+@keyframes costfly{
+  0%{opacity:0;transform:translate(-50%,0) scale(.7)}
+  18%{opacity:1;transform:translate(-50%,-10px) scale(1.05)}
+  32%{transform:translate(-50%,-14px) scale(1)}
+  100%{opacity:0;transform:translate(-50%,var(--fly-y,-120px)) scale(.85)}
+}
+
+/* ====== INSIGHT PANEL (health score) ====== */
+.insight{
+  background:linear-gradient(165deg,#232831,#13161b);border-radius:var(--r-lg);
+  padding:17px;margin-bottom:12px;position:relative;overflow:hidden;
+  box-shadow:var(--sh-3), 0 1px 0 rgba(255,255,255,.05) inset;border:1px solid var(--line3);
+}
+.insight::after{content:"";position:absolute;right:-50px;top:-50px;width:170px;height:170px;background:radial-gradient(circle,var(--band-glow,var(--accent-glow)),transparent 70%);opacity:.45;pointer-events:none;transition:background .5s}
+.insight-top{display:flex;align-items:center;gap:16px;position:relative;z-index:1}
+.health-ring{width:76px;height:76px;flex:none;position:relative}
+.health-ring .hs-num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.health-ring .hs-num b{font-size:25px;font-weight:850;color:#fff;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.health-ring .hs-num span{font-size:9px;font-weight:750;letter-spacing:.04em;color:#7d828d;margin-top:1px}
+.insight-meta{flex:1;min-width:0}
+.insight-meta .il{font-size:9.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#8b909d}
+.insight-meta .iv{font-size:19px;font-weight:850;margin-top:3px;letter-spacing:-.015em;line-height:1.1;transition:color .4s}
+.insight-meta .isub{font-size:12px;color:#aab0bb;margin-top:5px;font-weight:550;line-height:1.4;transition:opacity .3s}
+
+/* ====== INSPECTION PROGRESS AREA ====== */
+.inspect{
+  background:var(--paper);border:1px solid var(--line-soft);border-radius:var(--r-lg);
+  padding:15px 16px;margin-bottom:16px;box-shadow:var(--sh-2);
+}
+.inspect-head{display:flex;align-items:center;gap:16px}
+.ip-left{display:flex;align-items:center;gap:11px;flex:none}
+.ip-pct{font-size:30px;font-weight:850;color:var(--ink);line-height:.9;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.ip-pct span{font-size:15px;color:var(--accent);margin-left:1px}
+.ip-lab{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);line-height:1.25}
+.ip-track{flex:1;min-width:0}
+.ip-bar{height:8px;background:var(--surface3);border-radius:999px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.08)}
+.ip-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));width:0;border-radius:999px;transition:width .7s var(--ease);box-shadow:0 0 8px var(--accent-glow)}
+.ip-counts{display:flex;align-items:center;gap:9px;margin-top:8px;font-size:11.5px;color:var(--ink-soft);font-weight:600}
+.ip-counts b{color:var(--ink);font-weight:850}
+.ip-dot{width:3px;height:3px;border-radius:50%;background:var(--ink-faint)}
+.inspect-foot{display:flex;align-items:stretch;gap:14px;margin-top:14px;padding-top:13px;border-top:1px solid var(--line-soft)}
+.ipf{flex:1;min-width:0}
+.ipf-l{font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);display:flex;align-items:center;gap:6px;margin-bottom:5px}
+.ipf-l svg{width:13px;height:13px;stroke-width:2.1;color:var(--accent)}
+.ipf-v{font-size:14.5px;font-weight:800;color:var(--ink);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ipf-sep{width:1px;background:var(--line);flex:none}
+
+/* ====== TAB PANELS (deal/projects/settings/photos) ====== */
+.panel{padding:16px 14px 130px;position:relative}
+.panel h2{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft);margin:4px 2px 12px}
+.panel h2:not(:first-child){margin-top:26px}
+
+.field{margin-bottom:13px}
+.field label{display:block;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:6px}
+.field .inp{
+  width:100%;border:1px solid var(--line);background:var(--paper);border-radius:11px;
+  padding:13px 14px;font-family:inherit;font-size:15px;font-weight:600;color:var(--ink);
+}
+.field .inp:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.field .money{position:relative}
+.field .money input{padding-left:30px}
+.field .money::before{content:"$";position:absolute;left:14px;top:50%;transform:translateY(-50%);font-weight:800;color:var(--ink-soft);font-size:15px}
+
+/* deal verdict card */
+.verdict{
+  border-radius:var(--r);padding:18px;color:#fff;position:relative;overflow:hidden;
+  margin-bottom:14px;box-shadow:var(--shadow-lift);
+}
+.verdict.good{background:linear-gradient(135deg,#1f8a4c,#176b3a)}
+.verdict.fair{background:linear-gradient(135deg,#c98a16,#a36f0f)}
+.verdict.bad{background:linear-gradient(135deg,#c4400f,#9c310a)}
+.verdict.empty{background:linear-gradient(135deg,#2a2e37,#1c1f26)}
+.verdict .vlab{font-size:10px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;opacity:.8}
+.verdict .vbig{font-size:30px;font-weight:850;line-height:1.05;margin:8px 0 4px;letter-spacing:-.02em}
+.verdict .vtag{font-size:13px;font-weight:700;opacity:.95}
+.verdict .vmark{position:absolute;right:-14px;top:-14px;width:120px;height:120px;opacity:.13}
+.verdict .vmark svg{width:100%;height:100%}
+
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.dcard{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:13px 14px}
+.dcard .dl{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:5px}
+.dcard .dv{font-size:19px;font-weight:850;color:var(--ink)}
+.dcard .dv.g{color:var(--good)}
+.dcard .dv.b{color:var(--bad)}
+.dcard.span{grid-column:1/-1}
+
+/* breakdown bars */
+.bd{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:15px;margin-top:6px}
+.bd-row{display:flex;align-items:center;gap:10px;margin-bottom:11px}
+.bd-row:last-child{margin-bottom:0}
+.bd-row .bn{font-size:12px;font-weight:700;width:78px;flex:none;color:var(--ink)}
+.bd-row .bt{flex:1;height:9px;background:var(--surface2);border-radius:999px;overflow:hidden}
+.bd-row .bt i{display:block;height:100%;border-radius:999px;transition:width .5s}
+.bd-row .bv{font-size:12px;font-weight:800;width:58px;text-align:right;flex:none;color:var(--ink)}
+
+/* project cards */
+.pcard{
+  background:var(--paper);border:1px solid var(--line);border-radius:var(--r);
+  padding:15px;margin-bottom:11px;box-shadow:var(--shadow);position:relative;cursor:pointer;
+  transition:.15s;
+}
+.pcard:active{transform:scale(.99)}
+.pcard.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),var(--shadow)}
+.pcard .ptop{display:flex;align-items:center;gap:10px}
+.pcard .pname{font-size:16px;font-weight:750;color:var(--ink);flex:1}
+.pcard .pcur{font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);padding:3px 8px;border-radius:999px}
+.pcard .pmeta{font-size:12px;color:var(--ink-soft);margin-top:7px;display:flex;gap:14px;font-weight:500}
+.pcard .pmeta b{color:var(--ink);font-weight:800}
+.pcard .pdel{position:absolute;right:12px;bottom:12px;width:32px;height:32px;border:1px solid var(--line);background:var(--paper);border-radius:9px;color:#bcb6aa;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.pcard .pdel:active{border-color:var(--bad);color:var(--bad)}
+.pcard .pdel svg{width:15px;height:15px;stroke-width:2}
+
+.bigbtn{
+  width:100%;padding:15px;background:var(--ink);color:#fff;border:none;border-radius:var(--r);
+  font-family:inherit;font-weight:800;font-size:14px;cursor:pointer;display:flex;
+  align-items:center;justify-content:center;gap:8px;margin-bottom:14px;letter-spacing:.02em;
+}
+.bigbtn:active{background:#000}
+.bigbtn svg{width:17px;height:17px;stroke-width:2.5}
+
+/* settings list */
+.setrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.setrow:last-child{border-bottom:none}
+.setrow .sn{flex:1;font-size:13px;font-weight:600;color:var(--ink)}
+.setrow .su{font-size:11px;color:var(--ink-soft);font-weight:600;margin-top:1px}
+.setrow .sp{display:flex;align-items:center;background:var(--surface2);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.setrow .sp span{font-size:12px;font-weight:800;color:var(--ink-soft);padding-left:9px}
+.setrow .sp input{width:66px;border:none;background:none;padding:9px 9px 9px 3px;font-family:inherit;font-weight:800;font-size:13px;color:var(--ink);text-align:right}
+.setrow .sp input:focus{outline:none}
+.setrow .sp.changed{border-color:var(--accent);background:var(--accent-soft)}
+
+/* photos */
+.shoot{
+  display:flex;flex-direction:column;align-items:center;gap:8px;padding:30px;
+  border:2px dashed var(--line);border-radius:var(--r);background:var(--paper);
+  color:var(--ink-soft);font-weight:700;font-size:13px;cursor:pointer;margin-bottom:14px;
+}
+.shoot:active{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.shoot svg{width:30px;height:30px;stroke-width:1.6}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pthumb{position:relative;aspect-ratio:1;border-radius:11px;overflow:hidden;background:var(--surface2);border:1px solid var(--line)}
+.pthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.pthumb .x{position:absolute;top:5px;right:5px;width:24px;height:24px;background:rgba(22,24,29,.78);color:#fff;border:none;border-radius:7px;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.pthumb .x svg{width:12px;height:12px;stroke-width:2.6}
+.pthumb .sn{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,transparent,rgba(22,24,29,.85));color:#fff;font-size:9px;font-weight:700;padding:10px 6px 5px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+
+/* empty states */
+.empty{text-align:center;padding:50px 24px;color:#bcb6aa}
+.empty svg{width:44px;height:44px;stroke-width:1.5;margin-bottom:12px;opacity:.6}
+.empty p{font-size:13.5px;font-weight:600;line-height:1.5}
+
+/* ====== SHEET (bottom modal) ====== */
+.scrim{position:fixed;inset:0;background:rgba(22,24,29,.55);z-index:90;opacity:0;pointer-events:none;transition:.25s;backdrop-filter:blur(2px)}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{
+  position:fixed;left:0;right:0;bottom:0;z-index:91;background:var(--surface);
+  border-radius:22px 22px 0 0;padding:8px 18px calc(env(safe-area-inset-bottom) + 22px);
+  transform:translateY(102%);transition:transform .32s cubic-bezier(.32,1.1,.4,1);
+  max-height:84vh;overflow-y:auto;box-shadow:0 -12px 40px rgba(0,0,0,.3);
+}
+.sheet.on{transform:translateY(0)}
+.sheet .grip{width:38px;height:4px;background:var(--line);border-radius:999px;margin:6px auto 16px}
+.sheet h3{font-size:19px;font-weight:800;color:var(--ink);margin-bottom:4px}
+.sheet .sub{font-size:13px;color:var(--ink-soft);margin-bottom:18px}
+.sheet .row2{display:flex;gap:10px;margin-top:16px}
+.sheet .row2 button{flex:1;padding:14px;border-radius:12px;font-family:inherit;font-weight:800;font-size:14px;cursor:pointer;border:none}
+.sheet .cancel{background:var(--surface2);color:var(--ink)}
+.sheet .ok{background:var(--accent);color:#fff}
+
+/* toast */
+.toast{
+  position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 100px);transform:translate(-50%,20px);
+  background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:13px;font-weight:700;
+  z-index:120;opacity:0;pointer-events:none;transition:.25s;box-shadow:var(--shadow-lift);white-space:nowrap;
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+.surface::-webkit-scrollbar,.sheet::-webkit-scrollbar{width:0}
+/* narrow phones (≤389px): compact the row controls so names keep room */
+@media (max-width:389px){
+  .row{gap:8px;padding:11px 10px}
+  .row-mid{min-width:92px}
+  .row-name{-webkit-line-clamp:3;font-size:13.5px}
+  .meas input{width:42px}
+  .meas .un{padding:0 6px 0 1px}
+  .line-amt{min-width:46px;font-size:13px}
+  .step button{width:28px}
+  .step input{width:30px}
+  .qwrap{gap:6px}
+  .dock-tot .val{font-size:32px}
+}
+/* app boot: gentle settle-in */
+#app{animation:boot .45s var(--ease)}
+@keyframes boot{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="scrim" id="scrim" onclick="UI.closeSheet()"></div>
+<div class="sheet" id="sheet"></div>
+<div class="toast" id="toast"></div>
+<script>
+/* ============================================================
+   SPARK ESTIMATOR — data is embedded as a clean JS array.
+   No CSV string, no regex. This is what makes items load.
+   ============================================================ */
+const ITEMS = [
+  {"id": "ig-01", "name": "Refinish Hardwood Floor", "cost": 2.35, "unit": "sqft"},
+  {"id": "ig-02", "name": "New Hardwoods 1.5\"", "cost": 10.0, "unit": "sqft"},
+  {"id": "ig-03", "name": "New Hardwoods 2\"", "cost": 4.75, "unit": "sqft"},
+  {"id": "ig-04", "name": "Hardwood Splicing", "cost": 8.4, "unit": "sqft"},
+  {"id": "ig-05", "name": "Vinyl Plank", "cost": 2.5, "unit": "sqft"},
+  {"id": "ig-06", "name": "Carpet", "cost": 1.9, "unit": "sqft"},
+  {"id": "ig-07", "name": "Interior Paint — 2 Tone", "cost": 2.95, "unit": "sqft"},
+  {"id": "ig-08", "name": "Drywall Repair", "cost": 900.0, "unit": "1,000 sqft"},
+  {"id": "ig-09", "name": "Wallpaper Removal", "cost": 250.0, "unit": "room"},
+  {"id": "ig-10", "name": "Interior Door — Hollow Slab", "cost": 125.0, "unit": "ea."},
+  {"id": "ig-11", "name": "Interior Door Hardware (Knob + Hinges + Labor)", "cost": 25.0, "unit": "ea."},
+  {"id": "ig-12", "name": "Bifold Door with Framing", "cost": 400.0, "unit": "ea."},
+  {"id": "ig-13", "name": "Interior Door — Pre-hung", "cost": 200.0, "unit": "ea."},
+  {"id": "ig-14", "name": "Front Entry Door", "cost": 475.0, "unit": "ea."},
+  {"id": "ig-15", "name": "Front Entry Door Hardware", "cost": 80.0, "unit": "ea."},
+  {"id": "ig-16", "name": "Exterior Door Hardware", "cost": 75.0, "unit": "handle"},
+  {"id": "ig-17", "name": "Exterior Insulated Side Door (Installed)", "cost": 500.0, "unit": "ea."},
+  {"id": "ig-18", "name": "Sliding Glass Door", "cost": 1025.0, "unit": "ea."},
+  {"id": "ig-19", "name": "Trim Out (Casing, Crown, Baseboard)", "cost": 3.75, "unit": "LF"},
+  {"id": "ig-20", "name": "MISC / Punch List", "cost": 2650.0, "unit": "flat"},
+  {"id": "ig-21", "name": "Finish Out Labor", "cost": 1350.0, "unit": "flat"},
+  {"id": "ig-22", "name": "Light Fixtures", "cost": 70.0, "unit": "100 sqft"},
+  {"id": "ig-23", "name": "Bedbug Spray / Heat Treat", "cost": 475.0, "unit": "ea."},
+  {"id": "ig-24", "name": "Termite Treatment", "cost": 650.0, "unit": "ea."},
+  {"id": "ig-25", "name": "Demo", "cost": 1375.0, "unit": "variable"},
+  {"id": "ig-26", "name": "Haul Off", "cost": 725.0, "unit": "load"},
+  {"id": "ig-27", "name": "Final Cleaning", "cost": 325.0, "unit": "flat"},
+  {"id": "ig-28", "name": "Staging", "cost": 0.9, "unit": "sqft"},
+  {"id": "kt-01", "name": "Hinges and Pulls", "cost": 275.0, "unit": "kitchen"},
+  {"id": "kt-02", "name": "Cabinets Uppers", "cost": 125.0, "unit": "LF"},
+  {"id": "kt-03", "name": "Cabinets Lowers", "cost": 150.0, "unit": "LF"},
+  {"id": "kt-04", "name": "Cabinet Door Faces Only", "cost": 80.0, "unit": "door"},
+  {"id": "kt-05", "name": "Cabinets (Labor & Paint)", "cost": 1100.0, "unit": "kitchen"},
+  {"id": "kt-06", "name": "Granite + 4\" Splash Guard", "cost": 40.0, "unit": "LF"},
+  {"id": "kt-07", "name": "Backsplash", "cost": 725.0, "unit": "house"},
+  {"id": "kt-08", "name": "Misc Woodwork", "cost": 500.0, "unit": "variable"},
+  {"id": "kt-09", "name": "Tile — Large Areas", "cost": 6.45, "unit": "sqft"},
+  {"id": "kt-10", "name": "Tile — Small Areas", "cost": 10.0, "unit": "sqft"},
+  {"id": "kt-11", "name": "Undermount Kitchen Sink", "cost": 325.0, "unit": "ea."},
+  {"id": "kt-12", "name": "Microwave / Hood", "cost": 500.0, "unit": "ea."},
+  {"id": "kt-13", "name": "Range", "cost": 725.0, "unit": "ea."},
+  {"id": "kt-14", "name": "Wall Oven", "cost": 1075.0, "unit": "ea."},
+  {"id": "kt-15", "name": "Cooktop", "cost": 550.0, "unit": "ea."},
+  {"id": "kt-16", "name": "Dishwasher", "cost": 575.0, "unit": "ea."},
+  {"id": "kt-17", "name": "Fridge", "cost": 1175.0, "unit": "ea."},
+  {"id": "ba-01", "name": "Granite ($/LF)", "cost": 35.0, "unit": "LF"},
+  {"id": "ba-02", "name": "New Bottom Vanity", "cost": 125.0, "unit": "LF"},
+  {"id": "ba-03", "name": "Home Depot Vanity w/ Sink (18\")", "cost": 225.0, "unit": "ea."},
+  {"id": "ba-04", "name": "Toilet", "cost": 150.0, "unit": "ea."},
+  {"id": "ba-05", "name": "Tile — Large Areas", "cost": 5.8, "unit": "sqft"},
+  {"id": "ba-06", "name": "Tile — Small Areas", "cost": 10.0, "unit": "sqft"},
+  {"id": "ba-07", "name": "Reglaze Tub or Chemical Clean", "cost": 350.0, "unit": "ea."},
+  {"id": "ba-08", "name": "Reglaze Tub + Surround", "cost": 750.0, "unit": "ea."},
+  {"id": "ba-09", "name": "Reglaze Shower", "cost": 1325.0, "unit": "ea."},
+  {"id": "ba-10", "name": "Tiled Shower Tear Out + Tile Install", "cost": 3100.0, "unit": "ea."},
+  {"id": "ba-11", "name": "Tub Tile Surround Tear Out + Tile Install (incl. tub)", "cost": 2250.0, "unit": "ea."},
+  {"id": "ba-12", "name": "Shower Plastic Insert Tear Out + New Insert", "cost": 825.0, "unit": "ea."},
+  {"id": "ba-13", "name": "Tub Tear Out + New Insert & Tub", "cost": 1575.0, "unit": "ea."},
+  {"id": "ba-14", "name": "Undermount Sink", "cost": 150.0, "unit": "ea."},
+  {"id": "ba-15", "name": "Mirror", "cost": 200.0, "unit": "ea."},
+  {"id": "ba-16", "name": "HVL (needed if no window)", "cost": 275.0, "unit": "ea."},
+  {"id": "as-01", "name": "Furnace", "cost": 3350.0, "unit": "ea."},
+  {"id": "as-02", "name": "Condensing Unit", "cost": 3300.0, "unit": "ea."},
+  {"id": "as-03", "name": "Package Unit", "cost": 4700.0, "unit": "ea."},
+  {"id": "as-04", "name": "A-Coil (if no condensing unit)", "cost": 1625.0, "unit": "ea."},
+  {"id": "as-05", "name": "Ducting (if NO HVAC)", "cost": 3200.0, "unit": "ea."},
+  {"id": "as-06", "name": "Duct Cleaning — Floor Vents", "cost": 550.0, "unit": "ea."},
+  {"id": "as-07", "name": "Window Unit Replacement 220", "cost": 575.0, "unit": "ea."},
+  {"id": "as-08", "name": "Hot Water Heater w/ Expansion Tank", "cost": 1425.0, "unit": "ea."},
+  {"id": "as-09", "name": "Hot Water Heater Expansion Tank Only", "cost": 200.0, "unit": "ea."},
+  {"id": "as-10", "name": "Switches / Outlets", "cost": 1400.0, "unit": "house"},
+  {"id": "as-11", "name": "Standard Electrical", "cost": 1650.0, "unit": "house"},
+  {"id": "as-12", "name": "Subfloor", "cost": 8.2, "unit": "sqft"},
+  {"id": "as-13", "name": "Framing", "cost": 950.0, "unit": "variable"},
+  {"id": "as-14", "name": "Structural (Pier)", "cost": 375.0, "unit": "pier"},
+  {"id": "as-15", "name": "Structural Foam Injection", "cost": 5.85, "unit": "sqft of affected area"},
+  {"id": "as-16", "name": "Roof", "cost": 1100.0, "unit": "225 sqft L&M"},
+  {"id": "as-17", "name": "Plumbing", "cost": 1000.0, "unit": "variable"},
+  {"id": "as-18", "name": "Electrical Panel Swap to 200A", "cost": 2350.0, "unit": "ea."},
+  {"id": "as-19", "name": "Full Electrical Rewire (to Studs)", "cost": 5.65, "unit": "sqft"},
+  {"id": "as-20", "name": "Full Electrical Rewire (leaving Drywall)", "cost": 9.15, "unit": "sqft"},
+  {"id": "as-21", "name": "Wall Insulation (to Studs)", "cost": 1.2, "unit": "sqft"},
+  {"id": "as-22", "name": "Attic Insulation", "cost": 1225.0, "unit": "1,600 sqft house"},
+  {"id": "as-23", "name": "New Drywall to Studs (L&M)", "cost": 5.2, "unit": "sqft"},
+  {"id": "as-24", "name": "Aluminum Wiring", "cost": 2450.0, "unit": "variable"},
+  {"id": "ex-01", "name": "Fence Repair — Chain Link / Wood Gate", "cost": 225.0, "unit": "variable"},
+  {"id": "ex-02", "name": "Fence Repair — Chain Link", "cost": 275.0, "unit": "LF"},
+  {"id": "ex-03", "name": "Fence Repair — Privacy 6ft", "cost": 30.0, "unit": "LF"},
+  {"id": "ex-04", "name": "Landscaping", "cost": 450.0, "unit": "variable"},
+  {"id": "ex-05", "name": "Vinyl Siding (10'x10')", "cost": 300.0, "unit": "square"},
+  {"id": "ex-06", "name": "Tuck Pointing", "cost": 225.0, "unit": "variable"},
+  {"id": "ex-07", "name": "Exterior Paint", "cost": 2.6, "unit": "sqft"},
+  {"id": "ex-08", "name": "Exterior Wood Repair", "cost": 525.0, "unit": "variable"},
+  {"id": "ex-09", "name": "Siding Repair (10'x10')", "cost": 975.0, "unit": "section"},
+  {"id": "ex-10", "name": "Tree Trimming", "cost": 450.0, "unit": "variable"},
+  {"id": "ex-11", "name": "Tree Removal (w/o stump)", "cost": 1450.0, "unit": "tree"},
+  {"id": "ex-12", "name": "Stump Grinding", "cost": 250.0, "unit": "stump"},
+  {"id": "ex-13", "name": "Aluminum Window Paint (Int/Ext)", "cost": 700.0, "unit": "house"},
+  {"id": "ex-14", "name": "Windows (3x5 sash)", "cost": 425.0, "unit": "ea."},
+  {"id": "ex-15", "name": "Window Repair — Non-Insulated (6x6+)", "cost": 35.0, "unit": "sf"},
+  {"id": "ex-16", "name": "Window Repair — Insulated (6x6+)", "cost": 40.0, "unit": "sf"},
+  {"id": "ex-17", "name": "Aluminum Framed Window Pane", "cost": 100.0, "unit": "pane"},
+  {"id": "ex-18", "name": "Guttering", "cost": 4.15, "unit": "LF"},
+  {"id": "ex-19", "name": "Concrete w/ Demo", "cost": 200.0, "unit": "sqft"},
+  {"id": "ex-20", "name": "Mowing (summer, every 2 weeks)", "cost": 45.0, "unit": "mowing"},
+  {"id": "ex-21", "name": "Garage Door — 1 Car", "cost": 975.0, "unit": "ea."},
+  {"id": "ex-22", "name": "Garage Door — 2 Car (Installed)", "cost": 1225.0, "unit": "ea."},
+  {"id": "ex-23", "name": "Garage Conversion", "cost": 8850.0, "unit": "ea."}
+];
+
+/* ---- section + group taxonomy (19 groups across 5 sections) ---- */
+const SECTIONS = [
+  { key:"ig", name:"Interior / General", icon:"home", groups:{
+      "Flooring":["ig-01","ig-02","ig-03","ig-04","ig-05","ig-06"],
+      "Paint & Wall":["ig-07","ig-08","ig-09"],
+      "Doors":["ig-10","ig-11","ig-12","ig-13","ig-14","ig-15","ig-16","ig-17","ig-18","ig-19"],
+      "Pest Control":["ig-23","ig-24"],
+      "Misc & Cleanout":["ig-20","ig-21","ig-22","ig-25","ig-26","ig-27","ig-28"]
+  }},
+  { key:"kt", name:"Kitchen", icon:"chef", groups:{
+      "Cabinets":["kt-01","kt-02","kt-03","kt-04","kt-05"],
+      "Countertops & Tile":["kt-06","kt-07","kt-08","kt-09","kt-10"],
+      "Appliances":["kt-11","kt-12","kt-13","kt-14","kt-15","kt-16","kt-17"]
+  }},
+  { key:"ba", name:"Bathroom", icon:"drop", groups:{
+      "Vanity & Countertop":["ba-01","ba-02","ba-03"],
+      "Tub & Shower":["ba-07","ba-08","ba-09","ba-10","ba-11","ba-12","ba-13"],
+      "Tile & Fixtures":["ba-04","ba-05","ba-06","ba-14","ba-15","ba-16"]
+  }},
+  { key:"as", name:"Systems & Structure", icon:"bolt", groups:{
+      "HVAC":["as-01","as-02","as-03","as-04","as-05","as-06","as-07"],
+      "Plumbing":["as-08","as-09","as-17"],
+      "Electrical":["as-10","as-11","as-18","as-19","as-20","as-24"],
+      "Structural":["as-12","as-13","as-14","as-15","as-16"],
+      "Insulation & Drywall":["as-21","as-22","as-23"]
+  }},
+  { key:"ex", name:"Exterior", icon:"tree", groups:{
+      "Fence":["ex-01","ex-02","ex-03"],
+      "Siding & Masonry":["ex-05","ex-06","ex-08","ex-09"],
+      "Windows":["ex-13","ex-14","ex-15","ex-16","ex-17"],
+      "Garage":["ex-21","ex-22","ex-23"],
+      "Landscaping & Trees":["ex-04","ex-10","ex-11","ex-12","ex-20"],
+      "Misc Exterior":["ex-07","ex-18","ex-19"]
+  }}
+];
+
+/* units that represent a measured quantity (type the number) vs a count (stepper) */
+const MEASURED = new Set(["sqft","LF","sf","square","pane","tree","stump","pier","load","door","handle","room","mowing","section"]);
+function isMeasured(unit){
+  if(MEASURED.has(unit)) return true;
+  return /sqft|sf\b|lf/i.test(unit); // "1,000 sqft", "225 sqft L&M", etc.
+}
+function shortUnit(unit){
+  const u=unit.toLowerCase();
+  if(u.includes("sqft")) return "sqft";
+  if(u==="lf") return "ft";
+  if(u==="sf") return "sf";
+  if(u==="ea.") return "ea";
+  return unit.length>6 ? unit.slice(0,6) : unit;
+}
+
+const ITEM_MAP = Object.fromEntries(ITEMS.map(i=>[i.id,i]));
+/* ---- room instances (Bathroom 2, Kitchen 2 …) ----
+   Instance items are namespaced: "ba2.ba-07" = catalog item ba-07 inside instance section ba2.
+   baseId() resolves the catalog item; SECT_OF() resolves the owning section (base or instance). */
+const DUPLICABLE={ba:'bathroom',kt:'kitchen'};
+const baseId = id => { const i=id.indexOf('.'); return i>0?id.slice(i+1):id; };
+const SECT_OF = id => { const i=id.indexOf('.'); return i>0?id.slice(0,i):id.split("-")[0]; };
+function instSections(p){
+  p=p||cur();
+  return (p.instances||[]).map(inst=>{
+    const base=SECTIONS.find(s=>s.key===inst.base); if(!base) return null;
+    const groups={};
+    Object.entries(base.groups).forEach(([gn,ids])=>{
+      groups[gn]=ids.filter(id=>ITEM_MAP[id]).map(id=>inst.key+'.'+id); // catalog items only
+    });
+    return {key:inst.key,name:inst.name,icon:base.icon,groups,inst:true,base:inst.base};
+  }).filter(Boolean);
+}
+function allSections(p){
+  p=p||cur();
+  const insts=instSections(p); const out=[];
+  SECTIONS.forEach(s=>{ out.push(s); insts.filter(x=>x.base===s.key).forEach(x=>out.push(x)); });
+  return out;
+}
+const fmt = n => "$"+Math.round(n).toLocaleString("en-US");
+const fmt2 = n => "$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+
+/* ---- persistence ---- */
+const KEY="spark.estimator.v6";
+function load(){ try{return JSON.parse(localStorage.getItem(KEY))||null}catch(e){return null} }
+function persist(){ try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){} }
+
+let DB = load() || { projects:[], globalPrices:{}, currentId:null };
+function newProject(name){
+  const p={ id:"p"+Date.now(), name:name||("Property "+(DB.projects.length+1)),
+    address:"", created:Date.now(), purchase:0, arv:0,
+    sel:{}, // id -> {qty, price?}
+    custom:{}, // id -> {name,cost,unit,group,section}
+    instances:[], // [{key:'ba2', base:'ba', name:'Bathroom 2'}]
+    photos:[] };
+  DB.projects.unshift(p); DB.currentId=p.id; persist(); return p;
+}
+if(DB.projects.length===0) newProject();
+if(!DB.currentId) DB.currentId=DB.projects[0].id;
+// migrate older saves + re-inject persisted custom items into the taxonomy after reload
+DB.projects.forEach(p=>{
+  if(!p.instances) p.instances=[];
+  Object.entries(p.custom||{}).forEach(([id,c])=>{
+    const sec=SECTIONS.find(s=>s.key===SECT_OF(id));
+    if(sec&&sec.groups[c.group]&&!sec.groups[c.group].includes(id)) sec.groups[c.group].push(id);
+  });
+});
+
+const cur = () => DB.projects.find(p=>p.id===DB.currentId) || DB.projects[0];
+function priceOf(id){
+  const p=cur(); const s=p.sel[id]; const b=baseId(id);
+  if(s && s.price!=null) return s.price;
+  if(DB.globalPrices[b]!=null) return DB.globalPrices[b];
+  if(p.custom[id]) return p.custom[id].cost;
+  return ITEM_MAP[b] ? ITEM_MAP[b].cost : 0;
+}
+function metaOf(id){ return ITEM_MAP[baseId(id)] || cur().custom[id] || {name:"?",unit:"ea.",cost:0}; }
+function lineOf(id){ const s=cur().sel[id]; if(!s) return 0; return priceOf(id)*(s.qty||0); }
+function projTotal(p){ p=p||cur(); return Object.keys(p.sel).reduce((t,id)=>{
+  const s=p.sel[id]; const b=baseId(id);
+  const pr=(s.price!=null?s.price:(DB.globalPrices[b]!=null?DB.globalPrices[b]:(p.custom[id]?p.custom[id].cost:(ITEM_MAP[b]?ITEM_MAP[b].cost:0))));
+  return t+pr*(s.qty||0); },0); }
+function sectTotal(key){ const p=cur(); return Object.keys(p.sel).reduce((t,id)=>SECT_OF(id)===key?t+lineOf(id):t,0); }
+
+/* ---- severity model: unit-cost magnitude, with a floor for big-ticket systems ----
+   Some critical systems are priced per-sqft (full rewire, foundation foam, subfloor)
+   so raw unit cost understates them. Apply a category/keyword floor so they read true. */
+const SEV_FLOOR={ // id -> minimum severity rank
+  'as-19':'crit','as-20':'crit','as-24':'crit', // electrical rewire / aluminum wiring
+  'as-15':'crit','as-12':'high','as-13':'high',  // structural foam / subfloor / framing
+  'as-16':'high','as-23':'high'                   // roof / new drywall (per sqft)
+};
+const SEV_RANK={low:0,med:1,high:2,crit:3};
+const SEV_BY_RANK=['low','med','high','crit'];
+function severityOf(id){
+  const b=baseId(id);
+  const c = (ITEM_MAP[b]?ITEM_MAP[b].cost:(cur().custom[id]?cur().custom[id].cost:0));
+  let sev = c>=2500?'crit' : c>=900?'high' : c>=200?'med' : 'low';
+  const floor=SEV_FLOOR[b];
+  if(floor && SEV_RANK[floor]>SEV_RANK[sev]) sev=floor;
+  return sev;
+}
+const SEV_LABEL={low:'Cosmetic',med:'Moderate',high:'Major',crit:'Critical'};
+
+/* ---- inspection / health metrics ---- */
+function inspectStats(p){
+  p=p||cur();
+  let placed=0, reviewed=0, selected=0;
+  const sectHit={};
+  allSections(p).forEach(s=>Object.values(s.groups).forEach(ids=>{
+    placed++; if(ids.some(id=>p.sel[id])){reviewed++; selected+=ids.filter(id=>p.sel[id]).length; sectHit[s.key]=true;}
+  }));
+  const completion = placed? Math.round(reviewed/placed*100):0;
+  const total=projTotal(p);
+
+  /* ---- intelligent Property Health Score (0-100) ----
+     A pristine, un-inspected house starts at 100. Each flagged repair erodes
+     condition, weighted by severity. Four independent stressors compound:
+       1) Severity load  — critical/major systems hurt far more than cosmetics
+       2) Breadth        — problems spread across many categories signal a worse property
+       3) Volume         — sheer count of issues
+       4) Cost burden    — repair $ relative to a typical flip rehab envelope (~$45k)
+     Scores are intentionally unforgiving: a few major systems should land in Fair/Poor. */
+  let sevLoad=0, critCount=0, majorCount=0, lowCount=0;
+  Object.keys(p.sel).forEach(id=>{
+    const s=severityOf(id);
+    sevLoad += s==='crit'?13 : s==='high'?7 : s==='med'?3.2 : 1.1;
+    if(s==='crit') critCount++; if(s==='high') majorCount++; if(s==='low') lowCount++;
+  });
+  const catsAffected=Object.keys(sectHit).length;
+  const breadth = catsAffected*3.4;                 // each affected section adds pressure
+  const volume  = Math.max(0,(selected-2))*0.9;     // first couple issues are "expected"
+  const costBurden = Math.min(30, (total/45000)*30); // full envelope ≈ -30 pts
+  let raw = sevLoad + breadth + volume + costBurden;
+  raw += critCount*2.5 + majorCount*1;              // systems are deal-killers
+  // diminishing-returns compression: severe properties approach but rarely hit floor,
+  // so Poor/Fair stay reachable and the scale feels graded rather than binary.
+  const penalty = 96*(1-Math.exp(-raw/70));
+  let health = Math.round(100 - penalty);
+  if(selected===0) health=100;
+  health = Math.max(6, Math.min(100, health));
+
+  const band = healthBand(health);
+  // contextual explanation driven by the dominant stressor
+  let context;
+  if(selected===0) context="No repairs flagged yet — inspect each area.";
+  else if(critCount>=2) context="Major systems require attention.";
+  else if(critCount===1) context="A critical system needs replacement.";
+  else if(majorCount>=2) context="Significant rehab recommended.";
+  else if(majorCount===1) context="Moderate rehab recommended.";
+  else if(total>=12000) context="Moderate cosmetic & finish work detected.";
+  else context="Minor cosmetic repairs detected.";
+
+  // rehab tier from total
+  const tier = total===0?{k:'none',label:'Not Started',color:'#6b7280'}
+    : total<15000?{k:'light',label:'Low Rehab',color:'#15823f'}
+    : total<40000?{k:'standard',label:'Standard Rehab',color:'#bf8410'}
+    : total<80000?{k:'heavy',label:'Heavy Rehab',color:'#d4571a'}
+    : {k:'gut',label:'Full Gut',color:'#c0341a'};
+
+  // deal confidence (needs purchase+arv)
+  const purchase=p.purchase||0, arv=p.arv||0;
+  let conf={k:'na',label:'Add deal terms',short:'—',color:'#6b7280',pct:0,status:'Awaiting terms',statusColor:'#6b7280'};
+  if(purchase>0&&arv>0){
+    const profit=arv-purchase-total;
+    const margin=arv>0?(profit/arv*100):0;
+    const statusObj = profit<=0?{label:'Unprofitable',color:'#c0341a'}
+      : margin<8?{label:'Tight Margin',color:'#d4571a'}
+      : margin<18?{label:'Profitable',color:'#bf8410'}
+      : {label:'Strong Deal',color:'#15823f'};
+    conf = margin>=18?{k:'high',label:'High',short:'High',color:'#15823f',pct:Math.min(100,margin*3.2)}
+      : margin>=8?{k:'med',label:'Moderate',short:'Moderate',color:'#bf8410',pct:Math.min(100,margin*3.2)}
+      : margin>=0?{k:'low',label:'Low',short:'Low',color:'#d4571a',pct:Math.max(10,margin*3.2)}
+      : {k:'neg',label:'None',short:'None',color:'#c0341a',pct:6};
+    conf.status=statusObj.label; conf.statusColor=statusObj.color;
+  }
+
+  // estimated remaining inspection time: ~16s per remaining area, surfaced as minutes
+  const remaining=placed-reviewed;
+  const remSecs=remaining*16;
+  const remMins=Math.max(remaining>0?1:0, Math.round(remSecs/60));
+  // next recommended = first section (incl. room instances) with an un-reviewed group, systems first
+  const order=['as','kt','ba','ig','ex'];
+  const ranked=allSections(p).slice().sort((a,b)=>order.indexOf(a.base||a.key)-order.indexOf(b.base||b.key));
+  let nextSec=null;
+  for(const s of ranked){
+    if(Object.values(s.groups).some(ids=>!ids.some(id=>p.sel[id]))){ nextSec=s; break; }
+  }
+  // guidance reasoning for the recommended section
+  let nextItems=0, nextGroupsLeft=0, nextHighCost=false, nextMins=0, nextReason='';
+  if(nextSec){
+    Object.values(nextSec.groups).forEach(ids=>{
+      if(!ids.some(id=>p.sel[id])){
+        nextGroupsLeft++; nextItems+=ids.length;
+        if(ids.some(id=>{const b=baseId(id); const c=ITEM_MAP[b]?ITEM_MAP[b].cost:0; return c>=900 || SEV_FLOOR[b];})) nextHighCost=true;
+      }
+    });
+    nextMins=Math.max(1,Math.round(nextGroupsLeft*16/60));
+    nextReason = nextHighCost
+      ? 'Potential high-cost repairs — verify early'
+      : nextItems+' repair items · ~'+nextMins+' min'+(nextMins===1?'':'s');
+  }
+
+  return {placed,reviewed,selected,completion,health,band,context,total,tier,conf,
+          critCount,majorCount,lowCount,catsAffected,remaining,remMins,nextSec,
+          nextItems,nextGroupsLeft,nextHighCost,nextMins,nextReason};
+}
+function healthBand(h){
+  return h>=95?{label:'Excellent',color:'#1fbf57',k:'excellent'}
+    : h>=85?{label:'Good',color:'#7bbf2f',k:'good'}
+    : h>=70?{label:'Fair',color:'#c79a14',k:'fair'}
+    : h>=50?{label:'Poor',color:'#d4571a',k:'poor'}
+    : {label:'Critical',color:'#c0341a',k:'critical'};
+}
+
+/* ---- Deal Intelligence: weighted acquisition score with reasoning ----
+   Four weighted factors an acquisition desk actually cares about:
+     Margin strength   (0-40) — projected margin vs the 18% underwriting target
+     Repair exposure   (0-20) — repair $ as a share of ARV (capital at risk in rehab)
+     Repair risk       (0-25) — critical/major systems = schedule & budget blowout risk
+     Inspection cover  (0-15) — how much of the property has actually been walked
+   Requires purchase + ARV; returns null quality otherwise. */
+function dealIntel(p, st){
+  p=p||cur(); st=st||inspectStats(p);
+  const purchase=p.purchase||0, arv=p.arv||0, total=st.total;
+  const hasDeal=purchase>0&&arv>0;
+  const profit=arv-purchase-total;
+  const allIn=purchase+total;
+  const roi=allIn>0?(profit/allIn*100):0;
+  const margin=arv>0?(profit/arv*100):0;
+  const repairRatio=arv>0?(total/arv*100):0;
+
+  // risk level from severity mix + repair concentration
+  const riskPts=st.critCount*3+st.majorCount*1.5+(repairRatio>25?2:repairRatio>15?1:0);
+  const risk = riskPts>=6?{label:'High',color:'#c0341a'}
+    : riskPts>=3.5?{label:'Elevated',color:'#d4571a'}
+    : riskPts>=1.5?{label:'Moderate',color:'#bf8410'}
+    : {label:'Low',color:'#15823f'};
+
+  if(!hasDeal) return {hasDeal:false,profit:0,roi:0,margin:0,repairRatio:0,risk,quality:null,qBand:null,reasons:[]};
+
+  // weighted quality score
+  const mScore=Math.max(0,Math.min(40, margin/18*40));
+  const rScore=Math.max(0,Math.min(20, (35-repairRatio)/27*20));
+  const kScore=Math.max(0, 25 - st.critCount*8 - st.majorCount*3);
+  const cScore=st.completion*0.15;
+  let quality=Math.round(mScore+rScore+kScore+cScore);
+  if(profit<=0) quality=Math.min(quality,25); // never call a losing deal decent
+  quality=Math.max(2,Math.min(100,quality));
+
+  const qBand = quality>=85?{label:'Excellent Opportunity',color:'#1fbf57'}
+    : quality>=70?{label:'Strong Opportunity',color:'#7bbf2f'}
+    : quality>=55?{label:'Workable Deal',color:'#c79a14'}
+    : quality>=40?{label:'Marginal — Negotiate',color:'#d4571a'}
+    : {label:'High Risk — Pass',color:'#c0341a'};
+
+  // reasoning: surface the 3 most decision-relevant facts
+  const reasons=[];
+  if(profit<=0) reasons.push('Purchase plus repairs exceed projected resale value.');
+  if(repairRatio>0&&repairRatio<12) reasons.push('Repair costs are below 12% of projected value.');
+  else if(repairRatio>=25) reasons.push('Repairs consume '+Math.round(repairRatio)+'% of projected value.');
+  if(st.selected>0&&st.critCount===0&&st.majorCount===0) reasons.push('No major system replacements detected.');
+  else if(st.critCount>0) reasons.push(st.critCount+' critical system'+(st.critCount===1?'':'s')+' need'+(st.critCount===1?'s':'')+' replacement.');
+  else if(st.majorCount>0) reasons.push(st.majorCount+' major repair'+(st.majorCount===1?'':'s')+' flagged.');
+  if(st.selected>2 && st.lowCount/st.selected>=0.6) reasons.push('Most flagged repairs are cosmetic.');
+  if(margin>=18) reasons.push('Projected margin of '+margin.toFixed(0)+'% clears the 18% target.');
+  else if(profit>0) reasons.push('Margin of '+margin.toFixed(0)+'% is under the 18% target.');
+  if(st.completion<50) reasons.push('Inspection is '+st.completion+'% complete — score may shift.');
+
+  return {hasDeal:true,profit,roi,margin,repairRatio,risk,quality,qBand,reasons:reasons.slice(0,3)};
+}
+
+/* ---- SVG progress ring ---- */
+function ring(pct, size, stroke, color, track){
+  pct=Math.max(0,Math.min(100,pct)); const r=(size-stroke)/2; const c=2*Math.PI*r; const off=c*(1-pct/100);
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" style="transform:rotate(-90deg)">
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${track||'rgba(255,255,255,.12)'}" stroke-width="${stroke}"/>
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}"
+      stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"
+      style="transition:stroke-dashoffset .7s var(--ease)"/>
+  </svg>`;
+}
+
+/* ---- inline icons ---- */
+const I = {
+  home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 11l9-8 9 8M5 10v10h14V10" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  chef:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M7 21h10M8 21l-.5-7M16 21l.5-7M6 14h12a3.5 3.5 0 0 0 .5-7 4 4 0 0 0-7.8-1A3.5 3.5 0 0 0 6 14z" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  drop:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  bolt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  tree:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2l5 7h-3l4 6h-4l3 5H7l3-5H6l4-6H7l5-7zM12 22v-3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 20h4l10-10-4-4L4 16v4zM13.5 6.5l4 4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 6l12 12M18 6L6 18" stroke-linecap="round"/></svg>',
+  export:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v12m0-12L8 7m4-4l4 4M5 15v4h14v-4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 8h3l1.5-2h7L17 8h3v11H4V8zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  est:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 3h14v18H5V3zM8 7h8M8 11h8M8 15h5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  deal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2v20M7 5h7a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  proj:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 7h6l2 2h10v10H3V7z" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" stroke-linecap="round"/></svg>',
+  spark:'<img src="data:image/png;base64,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" alt="Spark" style="height:26px;width:auto;display:block">',
+  empty:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 7h14v13H5V7zM8 7V4h8v3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  shield:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  compass:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2z" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  bolt2:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" style="width:11px;height:11px;vertical-align:-1px"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  cam2:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 8h3l1.5-2h7L17 8h3v11H4V8zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+
+/* ============================================================
+   UI — render + interaction
+   ============================================================ */
+const UI = {
+  tab:"estimate",
+  openSect:new Set([SECTIONS[0].key]),
+  openGrp:new Set(),
+  editing:null,
+
+  el(){ return document.getElementById("app"); },
+
+  toast(msg){
+    const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("on");
+    clearTimeout(this._tt); this._tt=setTimeout(()=>t.classList.remove("on"),1800);
+  },
+
+  render(){
+    const p=cur();
+    const prevTotal=this._lastTotal||0;
+    this.el().innerHTML =
+      this.topbar(p) + this.tabbar() +
+      (this.tab==="estimate" ? this.estimate(p)
+        : this.tab==="photos" ? this.photos(p)
+        : this.tab==="deal" ? this.deal(p)
+        : this.tab==="projects" ? this.projects()
+        : this.settings(p));
+    if(this.tab==="estimate") this.afterRender(prevTotal);
+    this._lastTotal=projTotal(p);
+  },
+
+  /* post-render animation pass: roll the dock number, pulse on change, fire pending feedback */
+  afterRender(prevTotal){
+    const newTotal=projTotal(cur());
+    const numEl=document.getElementById("dockNum");
+    const valEl=document.getElementById("dockVal");
+    if(numEl){
+      if(Math.abs(newTotal-prevTotal)>0.5){
+        this.rollNumber(numEl, prevTotal, newTotal, 520);
+        if(valEl){ valEl.classList.remove("pulse"); void valEl.offsetWidth; valEl.classList.add("pulse"); }
+      } else {
+        numEl.textContent=Math.round(newTotal).toLocaleString("en-US");
+      }
+    }
+    // health number quick settle
+    const hs=document.getElementById("hsNum");
+    if(hs && this._pendHealthFrom!=null){ this.rollNumber(hs,this._pendHealthFrom,inspectStats(cur()).health,500,true); this._pendHealthFrom=null; }
+    // pending row pop + line bump
+    if(this._pendPop){
+      const r=document.querySelector(`.row[data-id="${this._pendPop}"]`);
+      if(r){ r.classList.add("pop"); const la=r.querySelector(".line-amt"); if(la){la.classList.add("bump");} }
+      this._pendPop=null;
+    }
+    // deselect settle (reverse animation)
+    if(this._pendOff){
+      const r=document.querySelector(`.row[data-id="${this._pendOff}"]`);
+      if(r){ r.classList.add("unpop"); setTimeout(()=>r.classList.remove("unpop"),450); }
+      this._pendOff=null;
+    }
+    // quantity change bump
+    if(this._pendBump){
+      const r=document.querySelector(`.row[data-id="${this._pendBump}"]`);
+      if(r){ const la=r.querySelector(".line-amt"); if(la){la.classList.add("bump");} }
+      this._pendBump=null;
+    }
+    // section subtotal flash so the changed area is noticeable
+    if(this._pendSectFlash){
+      const key=this._pendSectFlash; this._pendSectFlash=null;
+      const head=document.querySelector(`.sect-head[onclick*="'${key}'"]`);
+      if(head){ const amt=head.querySelector(".sect-sum .amt"); if(amt){ amt.classList.remove("amt-flash"); void amt.offsetWidth; amt.classList.add("amt-flash"); } }
+    }
+    // deal quality pulse when the score moves
+    const dq=document.getElementById("dqVal");
+    if(dq){
+      const q=dealIntel(cur()).quality;
+      if(this._lastQuality!=null && q!==this._lastQuality){
+        dq.classList.remove("pulse"); void dq.offsetWidth; dq.classList.add("pulse");
+      }
+      this._lastQuality=q;
+    } else { this._lastQuality=null; }
+    // cost-impact fly-in chip toward the estimate
+    if(this._pendFly){
+      const {delta,rect}=this._pendFly; this._pendFly=null;
+      this.flyCost(delta,rect);
+    }
+    // section completion celebration
+    if(this._pendCelebrate){
+      const key=this._pendCelebrate; this._pendCelebrate=null;
+      requestAnimationFrame(()=>{
+        const sect=[...document.querySelectorAll(".sect")].find(el=>el.querySelector(`.sect-head[onclick*="'${key}'"]`));
+        if(sect){ this.celebrate(sect); }
+      });
+    }
+  },
+
+  rollNumber(el, from, to, dur, plain){
+    if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion:reduce)").matches){
+      el.textContent=Math.round(to).toLocaleString("en-US"); return;
+    }
+    const start=performance.now(); from=Math.round(from); to=Math.round(to);
+    const ease=t=>1-Math.pow(1-t,3);
+    const tick=now=>{
+      const t=Math.min(1,(now-start)/dur);
+      const v=Math.round(from+(to-from)*ease(t));
+      el.textContent=v.toLocaleString("en-US");
+      if(t<1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  },
+
+  flyCost(delta, rect){
+    if(!delta) return;
+    if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+    // remove any in-flight chip so rapid changes don't pile up
+    document.querySelectorAll(".costfly").forEach(c=>c.remove());
+    const chip=document.createElement("div");
+    chip.className="costfly"+(delta<0?" minus":"");
+    chip.textContent=(delta>0?"+":"−")+fmt(Math.abs(delta));
+    const dock=document.getElementById("dockVal");
+    const dr=dock?dock.getBoundingClientRect():{top:window.innerHeight-90,left:window.innerWidth/2};
+    const startX=rect?rect.left+rect.width/2:window.innerWidth/2;
+    const startY=rect?rect.top:window.innerHeight/2;
+    chip.style.left=startX+"px";
+    chip.style.top=startY+"px";
+    chip.style.setProperty("--fly-y",(dr.top-startY+10)+"px");
+    document.body.appendChild(chip);
+    setTimeout(()=>chip.remove(),1000);
+  },
+
+  celebrate(sectEl){
+    sectEl.classList.add("celebrate");
+    const head=sectEl.querySelector(".sect-head");
+    if(!head) return;
+    // burst of confetti dots
+    const burst=document.createElement("div"); burst.className="burst";
+    const colors=["#d45101","#ef6516","#15823f","#bf8410","#fff"];
+    for(let i=0;i<14;i++){
+      const d=document.createElement("i");
+      const ang=(Math.PI*2*i/14)+Math.random()*.5; const dist=30+Math.random()*38;
+      d.style.cssText=`--tx:${Math.cos(ang)*dist}px;--ty:${Math.sin(ang)*dist}px;background:${colors[i%colors.length]};animation-delay:${Math.random()*60}ms`;
+      burst.appendChild(d);
+    }
+    head.appendChild(burst);
+    if(navigator.vibrate) try{navigator.vibrate(18)}catch(e){}
+    setTimeout(()=>{burst.remove(); sectEl.classList.remove("celebrate");},1100);
+  },
+
+  feedback(){ if(navigator.vibrate){ try{navigator.vibrate(8)}catch(e){} } },
+
+  topbar(p){
+    return `<div class="topbar">
+      <div class="brand">${I.spark}<div class="brand-name">Spark<span class="brand-accent">.</span></div></div>
+      <div class="proj-pill" onclick="UI.go('projects')">
+        <i class="dot"></i><span>${esc(p.name)}</span><i class="chev">${I.chev}</i>
+      </div>
+    </div>`;
+  },
+
+  tabbar(){
+    const t=(k,ic,lab)=>`<button class="tab ${this.tab===k?'on':''}" onclick="UI.go('${k}')">${I[ic]}<span>${lab}</span></button>`;
+    return `<div class="tabs">
+      ${t('estimate','est','Estimate')}
+      ${t('photos','cam','Photos')}
+      ${t('deal','deal','Deal')}
+      ${t('projects','proj','Projects')}
+      ${t('settings','gear','Settings')}
+    </div>`;
+  },
+
+  go(tab){ this.tab=tab; this.editing=null; this.render(); document.querySelector('.surface,.panelwrap')?.scrollTo(0,0); },
+
+  /* guidance shortcut: open the recommended section and bring it into view */
+  jumpTo(key){
+    this.tab='estimate';
+    this.openSect.add(key);
+    this.render();
+    requestAnimationFrame(()=>{
+      const head=document.querySelector(`.sect-head[onclick*="'${key}'"]`);
+      if(head) head.closest('.sect').scrollIntoView({behavior:'smooth',block:'start'});
+    });
+    this.feedback();
+  },
+
+  /* ---------- ESTIMATE ---------- */
+  estimate(p){
+    const sel=Object.keys(p.sel).length;
+    const total=projTotal(p);
+    const st=inspectStats(p);
+
+    const insight=`<div class="insight" style="--band-glow:${st.band.color}55">
+      <div class="insight-top">
+        <div class="health-ring" data-band="${st.band.k}">
+          ${ring(st.health,76,7,st.band.color)}
+          <div class="hs-num"><b class="numeric" id="hsNum">${st.health}</b><span>/100</span></div>
+        </div>
+        <div class="insight-meta">
+          <div class="il">Property Health Score</div>
+          <div class="iv" style="color:${st.band.color}">${st.band.label}</div>
+          <div class="isub" id="hsContext">${st.context}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="inspect">
+      <div class="inspect-head">
+        <div class="ip-left">
+          <div class="ip-pct numeric" id="ipPct">${st.completion}<span>%</span></div>
+          <div class="ip-lab">Inspection<br>Complete</div>
+        </div>
+        <div class="ip-track">
+          <div class="ip-bar"><i style="width:${st.completion}%"></i></div>
+          <div class="ip-counts">
+            <span><b class="numeric">${st.reviewed}</b> inspected</span>
+            <span class="ip-dot"></span>
+            <span><b class="numeric">${st.remaining}</b> remaining</span>
+          </div>
+        </div>
+      </div>
+      <div class="inspect-foot">
+        <div class="ipf ipf-go" ${st.nextSec?`onclick="UI.jumpTo('${st.nextSec.key}')"`:''}>
+          <div class="ipf-l">${I.compass} Next Recommended</div>
+          <div class="ipf-v">${st.nextSec?esc(st.nextSec.name):'All areas reviewed'}${st.nextSec?'<span class="ipf-go-arrow">'+I.chev+'</span>':''}</div>
+          <div class="ipf-r ${st.nextHighCost?'hot':''}">${st.nextSec?(st.nextHighCost?I.bolt2+' ':'')+esc(st.nextReason):'Great coverage — review your totals'}</div>
+        </div>
+        <div class="ipf-sep"></div>
+        <div class="ipf ipf-time">
+          <div class="ipf-l">${I.clock} Est. Time Left</div>
+          <div class="ipf-v">${st.remaining>0?st.remMins+' min'+(st.remMins===1?'':'s'):'Done'}</div>
+        </div>
+      </div>
+    </div>`;
+
+    const body = allSections(p).map((s,si)=>this.section(p,s,si)).join("");
+    return `<div class="estimate-wrap">
+      <div class="surface" id="surf"><div class="pad">
+        ${insight}
+        ${body}
+      </div></div>
+      ${this.dock(p,total)}
+    </div>`;
+  },
+
+  section(p,s,si){
+    const open=this.openSect.has(s.key);
+    const amt=sectTotal(s.key);
+    let cnt=0,tot=0,grpTot=0,grpDone=0;
+    Object.values(s.groups).forEach(ids=>{tot+=ids.length;grpTot++;if(ids.some(id=>p.sel[id]))grpDone++;ids.forEach(id=>{if(p.sel[id])cnt++})});
+    const spct=grpTot?Math.round(grpDone/grpTot*100):0;
+    const complete=grpDone>0&&grpDone===grpTot;
+    const groups=open?Object.entries(s.groups).map(([gn,ids])=>this.group(p,s,gn,ids)).join(""):"";
+    // room-instance affordances: duplicable bases get "add another", instances get "remove"
+    let foot='';
+    if(open && !s.inst && DUPLICABLE[s.key]){
+      foot=`<div class="sect-foot"><button class="additem" onclick="event.stopPropagation();UI.addInstance('${s.key}')">${I.plus} Add another ${DUPLICABLE[s.key]}</button></div>`;
+    } else if(open && s.inst){
+      foot=`<div class="sect-foot"><button class="additem sect-remove" onclick="event.stopPropagation();UI.removeInstance('${s.key}')">${I.trash} Remove ${esc(s.name)}</button></div>`;
+    }
+    const metaInner = complete
+      ? `<span class="cmplt">${I.check} Complete</span>`
+      : `<span>${cnt} of ${tot} selected</span>`;
+    return `<div class="sect ${open?'open':''} ${complete?'complete':''}">
+      <div class="sect-head" onclick="UI.toggleSect('${s.key}')">
+        <div class="sect-ix">${String(si+1).padStart(2,'0')}</div>
+        <div class="sect-icon">${complete?I.check:I[s.icon]}</div>
+        <div class="sect-titles">
+          <div class="sect-name">${s.name}</div>
+          <div class="sect-meta">${metaInner}<span class="dotsep"></span><span>${grpDone}/${grpTot} groups</span></div>
+        </div>
+        <div class="sect-sum">
+          <div class="amt ${amt?'':'zero'} numeric">${amt?fmt(amt):'—'}</div>
+        </div>
+        <div class="sect-ring">${ring(spct,30,3.5,complete?'#15823f':'#d45101','rgba(0,0,0,.07)')}</div>
+        <div class="sect-chev">${I.chev}</div>
+      </div>
+      <div class="sect-body"><div class="sect-inner">${groups}${foot}</div></div>
+    </div>`;
+  },
+
+  group(p,s,gn,ids){
+    const gk=s.key+"|"+gn;
+    const open=this.openGrp.has(gk);
+    const vis=ids.filter(id=>ITEM_MAP[baseId(id)]||p.custom[id]); // skip other projects' custom ids
+    const on=vis.filter(id=>p.sel[id]).length;
+    const items=open?vis.map(id=>this.row(p,id)).join("") +
+      (s.inst?"":`<button class="additem" onclick="UI.addCustom('${s.key}','${esc(gn)}')">${I.plus} Add custom item</button>`):"";
+    return `<div class="grp ${open?'open':''}">
+      <div class="grp-head" onclick="UI.toggleGrp('${gk}')">
+        <div class="grp-tick ${on?'some':''}">${on?I.check:''}</div>
+        <div class="grp-name">${gn}</div>
+        <div class="grp-count ${on?'':'none'}">${on?on+' on':vis.length}</div>
+        <div class="grp-chev">${I.chev}</div>
+      </div>
+      <div class="grp-items">${items}</div>
+    </div>`;
+  },
+
+  row(p,id){
+    const m=metaOf(id); const s=p.sel[id]; const on=!!s;
+    const price=priceOf(id); const qty=s?s.qty:0; const line=on?price*qty:0;
+    const measured=isMeasured(m.unit);
+    const editing=this.editing===id;
+    const ctrl = !on ? "" : measured
+      ? `<div class="meas"><input type="number" inputmode="decimal" value="${qty}" min="0"
+            onclick="event.stopPropagation()" onchange="UI.setQty('${id}',this.value)"><span class="un">${esc(shortUnit(m.unit))}</span></div>`
+      : `<div class="step">
+            <button onclick="event.stopPropagation();UI.bump('${id}',-1)">–</button>
+            <input type="number" inputmode="numeric" value="${qty}" min="0"
+              onclick="event.stopPropagation()" onchange="UI.setQty('${id}',this.value)">
+            <button onclick="event.stopPropagation();UI.bump('${id}',1)">+</button>
+         </div>`;
+    const custom = p.custom[id];
+    const sev=severityOf(id);
+    const nPhotos=(p.photos||[]).filter(ph=>ph.itemId===id).length;
+    const sevColors={low:'var(--sev-low)',med:'var(--sev-med)',high:'var(--sev-high)',crit:'var(--sev-crit)'};
+    return `<div class="row ${on?'on':''} ${editing?'editing':''}" data-id="${id}" style="--sev:${sevColors[sev]}">
+        <div class="cbx ${on?'on':''}" onclick="UI.toggle('${id}')">${I.check}</div>
+        <div class="row-mid" onclick="UI.toggle('${id}')">
+          <div class="row-name">${esc(m.name)}${custom?' <span class="newtag">NEW</span>':''}</div>
+          <div class="row-sub"><span class="sev-chip ${sev}">${SEV_LABEL[sev]}</span><span class="ppu">${fmt2(price)}</span>${on?'':`<span class="row-sub-unit">/ ${esc(m.unit)}</span>`}${(on||nPhotos)?`<button class="photobadge ${nPhotos?'':'empty'}" onclick="event.stopPropagation();UI.viewItemPhotos('${id}')" title="Photo evidence">${I.cam2}${nPhotos||''}</button>`:''}</div>
+        </div>
+        <div class="qwrap">
+          ${ctrl}
+          ${on?`<div class="line-amt numeric">${fmt(line)}</div>`:''}
+          <div class="row-tools">
+            <button onclick="event.stopPropagation();UI.toggleEdit('${id}')" title="Price">${I.edit}</button>
+            ${custom?`<button onclick="event.stopPropagation();UI.delCustom('${id}')" title="Remove">${I.trash}</button>`:''}
+          </div>
+        </div>
+      </div>
+      <div class="ovr">
+        <label>Unit $</label>
+        <input type="number" inputmode="decimal" value="${price}" onchange="UI.setPrice('${id}',this.value)">
+        <button class="rst" onclick="UI.resetPrice('${id}')">reset</button>
+      </div>`;
+  },
+
+  dock(p,total){
+    const st=inspectStats(p);
+    const di=dealIntel(p,st);
+    const hasDeal = di.hasDeal;
+    const budget = Math.max(0, (p.arv||0) - (p.purchase||0));
+    const pct = budget>0 ? Math.min(100, total/budget*100) : Math.min(100, st.completion);
+    const over = budget>0 && total>budget;
+
+    // budget impact line
+    const budgetLine = !hasDeal
+      ? `${Object.keys(p.sel).length} line item${Object.keys(p.sel).length===1?'':'s'} flagged`
+      : over ? `${fmt(total-budget)} over rehab budget`
+             : `${fmt(budget-total)} budget headroom`;
+
+    // deal quality strip (tap → Deal tab for full intelligence)
+    const dq = hasDeal ? `
+      <div class="dq" onclick="UI.go('deal')">
+        <div class="dq-ring">${ring(di.quality,26,3.5,di.qBand.color,'rgba(255,255,255,.12)')}</div>
+        <div class="dq-l">Deal Quality</div>
+        <div class="dq-v numeric" id="dqVal" style="color:${di.qBand.color}">${di.quality}<span>/100</span></div>
+        <div class="dq-b" style="color:${di.qBand.color}">${di.qBand.label}</div>
+        <div class="dq-go">${I.chev}</div>
+      </div>` : '';
+
+    // three-chip strip: tier · confidence · status
+    const chips=`
+      <div class="dchip">
+        <div class="dchip-l">Rehab Tier</div>
+        <div class="dchip-v" style="color:${st.tier.color}"><span class="dchip-dot" style="background:${st.tier.color}"></span>${st.tier.label}</div>
+      </div>
+      <div class="dchip">
+        <div class="dchip-l">Confidence</div>
+        <div class="dchip-v" style="color:${hasDeal?st.conf.color:'#9298a3'}"><span class="dchip-dot" style="background:${hasDeal?st.conf.color:'#5b606b'}"></span>${hasDeal?st.conf.label:'—'}</div>
+      </div>
+      <div class="dchip">
+        <div class="dchip-l">Deal Status</div>
+        <div class="dchip-v" style="color:${hasDeal?st.conf.statusColor:'#9298a3'}"><span class="dchip-dot" style="background:${hasDeal?st.conf.statusColor:'#5b606b'}"></span>${hasDeal?st.conf.status:'Add terms'}</div>
+      </div>`;
+
+    return `<div class="dock">
+      <div class="dock-main">
+        <div class="dock-tot">
+          <div class="lab"><span class="live"></span>Total Repair Estimate</div>
+          <div class="val numeric" id="dockVal"><span class="c">$</span><span id="dockNum">${Math.round(total).toLocaleString("en-US")}</span></div>
+          <div class="sub ${over?'over':''}" id="dockSub">${budgetLine}</div>
+        </div>
+        <button class="export" onclick="UI.exportZip()">${I.export}<span>Export</span></button>
+      </div>
+      ${dq}
+      <div class="meter-bar" title="${budget>0?'Spend vs rehab budget':'Inspection progress'}"><i id="meterFill" style="width:${pct}%;${over?'background:linear-gradient(90deg,var(--accent-2),#c4400f)':''}"></i></div>
+      <div class="dock-chips">${chips}</div>
+    </div>`;
+  },
+
+  /* ---------- DEAL ---------- */
+  deal(p){
+    const st=inspectStats(p);
+    const di=dealIntel(p,st);
+    const total=projTotal(p);
+    const purchase=p.purchase||0, arv=p.arv||0;
+    const profit=arv-purchase-total;
+    const margin=arv>0 ? (profit/arv*100) : 0;
+    const has=purchase>0&&arv>0;
+    const cls = !has?'empty': st.conf.k==='high'?'good': (st.conf.k==='med')?'fair':'bad';
+
+    // section breakdown
+    const segs=allSections(p).map(s=>({name:s.inst?s.name:s.name.split(' ')[0],val:sectTotal(s.key),key:s.base||s.key}))
+      .filter(x=>x.val>0).sort((a,b)=>b.val-a.val);
+    const max=Math.max(1,...segs.map(s=>s.val));
+    const colors={ig:'#e8541f',kt:'#c98a16',ba:'#1f8a4c',as:'#2563a8',ex:'#7a4fa3'};
+    const bd = segs.length? `<div class="bd">${segs.map(s=>`
+        <div class="bd-row">
+          <div class="bn">${s.name}</div>
+          <div class="bt"><i style="width:${s.val/max*100}%;background:${colors[s.key]}"></i></div>
+          <div class="bv numeric">${fmt(s.val)}</div>
+        </div>`).join("")}</div>`
+      : `<div class="empty">${I.empty}<p>No repairs selected yet.<br>Add items on the Estimate tab.</p></div>`;
+
+    return `<div class="surface"><div class="panel">
+      <div class="verdict ${cls}">
+        <div class="vmark">${I.deal}</div>
+        <div class="vlab">Deal Status</div>
+        <div class="vbig">${has?st.conf.status:'Awaiting Terms'}</div>
+        <div class="vtag">${has?`${(margin>=0?'+':'')+margin.toFixed(1)}% margin · ${st.conf.label} confidence`:'Enter purchase price and ARV below'}</div>
+      </div>
+
+      <div class="dgrid">
+        <div class="field"><label>Purchase Price</label><div class="money"><input class="inp" type="number" inputmode="numeric" value="${purchase||''}" placeholder="0" onchange="UI.setDeal('purchase',this.value)"></div></div>
+        <div class="field"><label>After-Repair Value</label><div class="money"><input class="inp" type="number" inputmode="numeric" value="${arv||''}" placeholder="0" onchange="UI.setDeal('arv',this.value)"></div></div>
+      </div>
+
+      <h2>Deal Intelligence</h2>
+      ${has?`
+      <div class="di-card" style="--band-glow:${di.qBand.color}55">
+        <div class="di-top">
+          <div class="di-ring">
+            ${ring(di.quality,76,7,di.qBand.color)}
+            <div class="hs-num"><b class="numeric">${di.quality}</b><span>/100</span></div>
+          </div>
+          <div class="di-meta">
+            <div class="il">Deal Quality Score</div>
+            <div class="iv" style="color:${di.qBand.color}">${di.qBand.label}</div>
+            <ul class="di-reasons">${di.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
+          </div>
+        </div>
+      </div>
+      <div class="dgrid di-grid">
+        <div class="dcard"><div class="dl">Projected Profit</div><div class="dv numeric ${profit>=0?'g':'b'}">${fmt(profit)}</div></div>
+        <div class="dcard"><div class="dl">Expected ROI</div><div class="dv numeric ${di.roi>=0?'g':'b'}">${di.roi.toFixed(1)}%</div></div>
+        <div class="dcard"><div class="dl">Repair Ratio</div><div class="dv numeric">${di.repairRatio.toFixed(1)}%<span class="dv-sub">of ARV</span></div></div>
+        <div class="dcard"><div class="dl">Risk Level</div><div class="dv" style="color:${di.risk.color}"><span class="dchip-dot" style="background:${di.risk.color};width:8px;height:8px;display:inline-block;border-radius:50%;margin-right:6px"></span>${di.risk.label}</div></div>
+      </div>`
+      :`<div class="di-empty">${I.shield}<p>Enter purchase price and ARV to unlock the acquisition score, ROI, and risk analysis.</p></div>`}
+
+      <h2>Financials</h2>
+      <div class="dgrid">
+        <div class="dcard"><div class="dl">Repairs</div><div class="dv numeric">${fmt(total)}</div></div>
+        <div class="dcard"><div class="dl">All-In Cost</div><div class="dv numeric">${fmt(purchase+total)}</div></div>
+      </div>
+
+      <h2>Cost Breakdown</h2>
+      ${bd}
+    </div></div>`;
+  },
+
+  /* ---------- PHOTOS ---------- */
+  photos(p){
+    const grid = p.photos.length? `<div class="pgrid">${p.photos.map((ph,i)=>`
+        <div class="pthumb">
+          <img src="${ph.data}" alt="">
+          <button class="x" onclick="UI.delPhoto(${i})">${I.x}</button>
+          ${ph.itemId?`<div class="sn">${esc(metaOf(ph.itemId).name)}</div>`:(ph.serial?`<div class="sn">SN ${esc(ph.serial)}</div>`:'')}
+        </div>`).join("")}</div>`
+      : `<div class="empty">${I.cam}<p>No photos yet.<br>Capture serial plates on HVAC,<br>water heaters & panels.</p></div>`;
+    return `<div class="surface"><div class="panel">
+      <label class="shoot">
+        ${I.cam}
+        <span>Tap to capture photo</span>
+        <input type="file" accept="image/*" capture="environment" style="display:none" onchange="UI.addPhoto(this.files)">
+      </label>
+      <h2>${p.photos.length} Photo${p.photos.length===1?'':'s'}</h2>
+      ${grid}
+    </div></div>`;
+  },
+
+  /* ---------- PROJECTS ---------- */
+  projects(){
+    const cards = DB.projects.map(p=>{
+      const t=projTotal(p), n=Object.keys(p.sel).length, cu=p.id===DB.currentId;
+      return `<div class="pcard ${cu?'cur':''}" onclick="UI.switchProj('${p.id}')">
+        <div class="ptop">
+          <div class="pname">${esc(p.name)}</div>
+          ${cu?'<div class="pcur">Active</div>':''}
+        </div>
+        <div class="pmeta"><span><b>${n}</b> items</span><span><b>${fmt(t)}</b> est.</span>${p.photos.length?`<span><b>${p.photos.length}</b> photos</span>`:''}</div>
+        ${DB.projects.length>1?`<button class="pdel" onclick="event.stopPropagation();UI.delProj('${p.id}')">${I.trash}</button>`:''}
+      </div>`;
+    }).join("");
+    return `<div class="surface"><div class="panel">
+      <button class="bigbtn" onclick="UI.createProj()">${I.plus} New Property</button>
+      ${cards}
+    </div></div>`;
+  },
+
+  /* ---------- SETTINGS ---------- */
+  settings(p){
+    const rows = ITEMS.map(it=>{
+      const g = DB.globalPrices[it.id];
+      const val = g!=null? g : it.cost;
+      const changed = g!=null && g!==it.cost;
+      return `<div class="setrow">
+        <div><div class="sn">${esc(it.name)}</div><div class="su">${it.id} · per ${esc(it.unit)}</div></div>
+        <div class="sp ${changed?'changed':''}"><span>$</span><input type="number" inputmode="decimal" value="${val}" onchange="UI.setGlobal('${it.id}',this.value)"></div>
+      </div>`;
+    }).join("");
+    return `<div class="surface"><div class="panel">
+      <h2>Property</h2>
+      <div class="field"><label>Name</label><input class="inp" value="${esc(p.name)}" onchange="UI.rename(this.value)"></div>
+      <div class="field"><label>Address</label><input class="inp" value="${esc(p.address)}" placeholder="123 Main St, Tulsa OK" onchange="UI.setAddr(this.value)"></div>
+
+      <h2>Global Pricing <span style="font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink-soft)">· applies to all properties</span></h2>
+      ${rows}
+    </div></div>`;
+  },
+
+  /* ---------- INTERACTIONS ---------- */
+  toggleSect(k){ this.openSect.has(k)?this.openSect.delete(k):this.openSect.add(k); this.render(); },
+  toggleGrp(k){ this.openGrp.has(k)?this.openGrp.delete(k):this.openGrp.add(k); this.render(); },
+
+  toggle(id){
+    const p=cur();
+    const key=SECT_OF(id);
+    const wasComplete=this.sectComplete(p,key);
+    const hFrom=inspectStats(p).health;
+    const beforeTotal=projTotal(p);
+    const turningOn=!p.sel[id];
+    // capture row position before re-render for the fly-in
+    const rowEl=document.querySelector(`.row[data-id="${id}"]`);
+    const rect=rowEl?rowEl.getBoundingClientRect():null;
+    if(p.sel[id]) delete p.sel[id];
+    else { const measured=isMeasured(metaOf(id).unit); p.sel[id]={qty:measured?100:1}; }
+    if(this.editing===id) this.editing=null;
+    const delta=projTotal(p)-beforeTotal;
+    // queue feedback for post-render
+    if(turningOn){ this._pendPop=id; this.feedback(); }
+    else { this._pendOff=id; }
+    if(Math.abs(delta)>0.5){ this._pendFly={delta:Math.round(delta),rect:rect?{left:rect.left,top:rect.top,width:rect.width}:null}; this._pendSectFlash=key; }
+    this._pendHealthFrom=hFrom;
+    const nowComplete=this.sectComplete(p,key);
+    if(!wasComplete && nowComplete){ this._pendCelebrate=key; }
+    persist(); this.render();
+  },
+  sectComplete(p,key){
+    const sec=allSections(p).find(s=>s.key===key); if(!sec) return false;
+    const groups=Object.values(sec.groups);
+    return groups.length>0 && groups.every(ids=>ids.some(id=>p.sel[id]));
+  },
+  bump(id,d){
+    const p=cur(); if(!p.sel[id]) p.sel[id]={qty:0};
+    const before=projTotal(p);
+    const rowEl=document.querySelector(`.row[data-id="${id}"]`);
+    const rect=rowEl?rowEl.getBoundingClientRect():null;
+    p.sel[id].qty=Math.max(0,(p.sel[id].qty||0)+d);
+    if(p.sel[id].qty===0) delete p.sel[id];
+    const delta=projTotal(p)-before;
+    this._pendBump=id; this._pendSectFlash=SECT_OF(id);
+    if(Math.abs(delta)>0.5) this._pendFly={delta:Math.round(delta),rect:rect?{left:rect.left,top:rect.top,width:rect.width}:null};
+    persist(); this.render();
+  },
+  setQty(id,v){
+    const p=cur(); let q=parseFloat(v); if(isNaN(q)||q<0) q=0;
+    const before=projTotal(p);
+    if(q===0){ delete p.sel[id]; } else { if(!p.sel[id])p.sel[id]={}; p.sel[id].qty=q; }
+    const delta=projTotal(p)-before;
+    this._pendBump=id; this._pendSectFlash=SECT_OF(id);
+    if(Math.abs(delta)>0.5){
+      const rowEl=document.querySelector(`.row[data-id="${id}"]`);
+      const rect=rowEl?rowEl.getBoundingClientRect():null;
+      this._pendFly={delta:Math.round(delta),rect:rect?{left:rect.left,top:rect.top,width:rect.width}:null};
+    }
+    persist(); this.render();
+  },
+  toggleEdit(id){
+    if(!cur().sel[id]) this.toggle(id);
+    this.editing=this.editing===id?null:id; this.render();
+  },
+  setPrice(id,v){
+    const p=cur(); let n=parseFloat(v); if(isNaN(n)||n<0)n=0;
+    if(!p.sel[id])p.sel[id]={qty:1}; p.sel[id].price=n;
+    persist(); this.render();
+  },
+  resetPrice(id){ const p=cur(); if(p.sel[id]) delete p.sel[id].price; persist(); this.render(); },
+
+  addCustom(sectKey,gn){
+    this.sheet(`<h3>Add custom item</h3><div class="sub">Lives in ${esc(gn)} for this property only.</div>
+      <div class="field"><label>Item name</label><input class="inp" id="ci-name" placeholder="e.g. Skylight replacement"></div>
+      <div class="dgrid">
+        <div class="field"><label>Unit cost</label><div class="money"><input class="inp" id="ci-cost" type="number" inputmode="decimal" placeholder="0"></div></div>
+        <div class="field"><label>Unit</label><input class="inp" id="ci-unit" placeholder="ea." value="ea."></div>
+      </div>
+      <div class="row2"><button class="cancel" onclick="UI.closeSheet()">Cancel</button>
+      <button class="ok" onclick="UI.saveCustom('${sectKey}','${esc(gn)}')">Add item</button></div>`);
+    setTimeout(()=>document.getElementById('ci-name')?.focus(),320);
+  },
+  saveCustom(sectKey,gn){
+    const name=(document.getElementById('ci-name').value||'').trim();
+    const cost=parseFloat(document.getElementById('ci-cost').value)||0;
+    const unit=(document.getElementById('ci-unit').value||'ea.').trim();
+    if(!name){ this.toast('Name required'); return; }
+    const p=cur(); const id=sectKey+"-c"+Date.now();
+    p.custom[id]={name,cost,unit,group:gn};
+    // inject into taxonomy view at runtime
+    const sec=SECTIONS.find(s=>s.key===sectKey);
+    if(sec && sec.groups[gn] && !sec.groups[gn].includes(id)) sec.groups[gn].push(id);
+    p.sel[id]={qty:isMeasured(unit)?100:1};
+    this.openSect.add(sectKey); this.openGrp.add(sectKey+"|"+gn);
+    persist(); this.closeSheet(); this.render(); this.toast('Item added');
+  },
+  delCustom(id){
+    const p=cur(); delete p.sel[id]; const c=p.custom[id]; delete p.custom[id];
+    if(c){ const sec=SECTIONS.find(s=>s.key===SECT_OF(id)); if(sec&&sec.groups[c.group]){ const a=sec.groups[c.group]; const i=a.indexOf(id); if(i>=0)a.splice(i,1);} }
+    persist(); this.render();
+  },
+
+  /* deal */
+  setDeal(k,v){ const p=cur(); p[k]=parseFloat(v)||0; persist(); this.render(); },
+
+  /* projects */
+  /* room instances */
+  addInstance(baseKey){
+    const p=cur(); p.instances=p.instances||[];
+    const base=SECTIONS.find(s=>s.key===baseKey); if(!base) return;
+    let n=2; while(p.instances.some(i=>i.key===baseKey+n)) n++;
+    const key=baseKey+n;
+    p.instances.push({key,base:baseKey,name:base.name+' '+n});
+    this.openSect.add(key);
+    persist(); this.render(); this.feedback();
+    this.toast(base.name+' '+n+' added');
+    requestAnimationFrame(()=>{
+      const head=document.querySelector(`.sect-head[onclick*="'${key}'"]`);
+      if(head) head.closest('.sect').scrollIntoView({behavior:'smooth',block:'start'});
+    });
+  },
+  removeInstance(key){
+    const p=cur(); const inst=(p.instances||[]).find(i=>i.key===key); if(!inst) return;
+    const nSel=Object.keys(p.sel).filter(id=>id.startsWith(key+'.')).length;
+    this.sheet(`<h3>Remove ${esc(inst.name)}?</h3>
+      <div class="sub">${nSel?nSel+' selected repair'+(nSel===1?'':'s')+' and any attached photos will be removed.':'This room has no selections yet.'}</div>
+      <div class="row2"><button class="cancel" onclick="UI.closeSheet()">Keep</button>
+      <button class="ok" style="background:var(--bad)" onclick="UI.confirmRemoveInstance('${key}')">Remove</button></div>`);
+  },
+  confirmRemoveInstance(key){
+    const p=cur();
+    p.instances=(p.instances||[]).filter(i=>i.key!==key);
+    Object.keys(p.sel).forEach(id=>{ if(id.startsWith(key+'.')) delete p.sel[id]; });
+    p.photos=p.photos.filter(ph=>!(ph.itemId&&ph.itemId.startsWith(key+'.')));
+    this.openSect.delete(key);
+    [...this.openGrp].forEach(gk=>{ if(gk.startsWith(key+'|')) this.openGrp.delete(gk); });
+    persist(); this.closeSheet(); this.render();
+  },
+
+  createProj(){ newProject(); this.tab='estimate'; this.openSect=new Set([SECTIONS[0].key]); this.render(); this.toast('Property created'); },
+  switchProj(id){ DB.currentId=id; persist(); this.tab='estimate'; this.render(); },
+  delProj(id){
+    this.sheet(`<h3>Delete property?</h3><div class="sub">This permanently removes the estimate and its photos.</div>
+      <div class="row2"><button class="cancel" onclick="UI.closeSheet()">Keep</button>
+      <button class="ok" style="background:var(--bad)" onclick="UI.confirmDel('${id}')">Delete</button></div>`);
+  },
+  confirmDel(id){
+    const i=DB.projects.findIndex(p=>p.id===id); if(i>=0)DB.projects.splice(i,1);
+    if(DB.projects.length===0) newProject();
+    if(DB.currentId===id) DB.currentId=DB.projects[0].id;
+    persist(); this.closeSheet(); this.render();
+  },
+  rename(v){ cur().name=(v||'Property').trim(); persist(); },
+  setAddr(v){ cur().address=v.trim(); persist(); },
+
+  /* settings */
+  setGlobal(id,v){ const n=parseFloat(v); if(isNaN(n)){delete DB.globalPrices[id];} else {DB.globalPrices[id]=n;} persist(); },
+
+  /* photos */
+  addPhoto(files){
+    if(!files||!files[0])return;
+    const f=files[0]; const r=new FileReader();
+    r.onload=e=>{ const data=e.target.result;
+      const ph={data,ts:Date.now(),serial:null,itemId:null};
+      cur().photos.push(ph); persist(); this.render();
+    };
+    r.readAsDataURL(f);
+  },
+  delPhoto(i){ cur().photos.splice(i,1); persist(); this.render(); },
+
+  /* ---- per-item photo evidence ---- */
+  instLabel(id){ const k=SECT_OF(id); const inst=(cur().instances||[]).find(i=>i.key===k); return inst?(' · '+inst.name):''; },
+  addItemPhoto(id){
+    const input=document.createElement('input');
+    input.type='file'; input.accept='image/*'; input.capture='environment';
+    input.onchange=()=>{
+      const f=input.files&&input.files[0]; if(!f) return;
+      const r=new FileReader();
+      r.onload=e=>{
+        cur().photos.push({data:e.target.result,ts:Date.now(),serial:null,itemId:id});
+        persist(); this.render();
+        this.toast('Photo attached · '+metaOf(id).name+this.instLabel(id));
+        this.feedback();
+      };
+      r.readAsDataURL(f);
+    };
+    input.click();
+  },
+  viewItemPhotos(id){
+    const p=cur(); const m=metaOf(id);
+    const shots=p.photos.map((ph,i)=>({ph,i})).filter(x=>x.ph.itemId===id);
+    if(!shots.length){ this.addItemPhoto(id); return; }
+    this.sheet(`<h3>${esc(m.name)}${esc(this.instLabel(id))}</h3><div class="sub">${shots.length} photo${shots.length===1?'':'s'} attached as evidence</div>
+      <div class="pgrid">${shots.map(x=>`
+        <div class="pthumb">
+          <img src="${x.ph.data}" alt="">
+          <button class="x" onclick="UI.delItemPhoto(${x.i},'${id}')">${I.x}</button>
+        </div>`).join('')}</div>
+      <div class="row2">
+        <button class="cancel" onclick="UI.closeSheet()">Done</button>
+        <button class="ok" onclick="UI.closeSheet();UI.addItemPhoto('${id}')">${I.cam2} Add photo</button>
+      </div>`);
+  },
+  delItemPhoto(i,id){ cur().photos.splice(i,1); persist(); this.closeSheet(); this.render(); if(cur().photos.some(ph=>ph.itemId===id)) this.viewItemPhotos(id); },
+
+
+  /* sheet */
+  sheet(html){ document.getElementById('sheet').innerHTML='<div class="grip"></div>'+html;
+    document.getElementById('sheet').classList.add('on'); document.getElementById('scrim').classList.add('on'); },
+  closeSheet(){ document.getElementById('sheet').classList.remove('on'); document.getElementById('scrim').classList.remove('on'); },
+
+  /* ---------- EXPORT (ZIP: csv + photos) ---------- */
+  async exportZip(){
+    const p=cur(); const total=projTotal(p);
+    const rows=[];
+    rows.push(["Spark Homes — Repair Estimate"]);
+    rows.push(["Property",p.name]);
+    if(p.address) rows.push(["Address",p.address]);
+    rows.push(["Date",new Date().toLocaleDateString()]);
+    rows.push([]);
+    rows.push(["Section","Group","Item","Unit","Qty","Unit Cost","Line Total"]);
+    allSections(p).forEach(s=>Object.entries(s.groups).forEach(([gn,ids])=>ids.forEach(id=>{
+      if(!p.sel[id])return; const m=metaOf(id); const pr=priceOf(id); const q=p.sel[id].qty||0;
+      rows.push([s.name,gn,m.name,m.unit,q,pr.toFixed(2),(pr*q).toFixed(2)]);
+    })));
+    rows.push([]);
+    rows.push(["","","","","","TOTAL",total.toFixed(2)]);
+    if(p.purchase||p.arv){
+      const profit=(p.arv||0)-(p.purchase||0)-total;
+      const margin=p.arv>0?(profit/p.arv*100):0;
+      rows.push([]);
+      rows.push(["Deal Analysis"]);
+      rows.push(["Purchase",p.purchase.toFixed(2)]);
+      rows.push(["Repairs",total.toFixed(2)]);
+      rows.push(["ARV",p.arv.toFixed(2)]);
+      rows.push(["Profit",profit.toFixed(2)]);
+      rows.push(["Margin %",margin.toFixed(1)]);
+      const di=dealIntel(p);
+      if(di.hasDeal){
+        rows.push(["Expected ROI %",di.roi.toFixed(1)]);
+        rows.push(["Repair Ratio % of ARV",di.repairRatio.toFixed(1)]);
+        rows.push(["Risk Level",di.risk.label]);
+        rows.push(["Deal Quality Score",di.quality+" / 100 ("+di.qBand.label+")"]);
+        di.reasons.forEach(r=>rows.push(["",r]));
+      }
+    }
+    // quote cells; neutralise leading =+-@ so Excel/Sheets never execute a cell as a formula
+    const csv=rows.map(r=>r.map(c=>{c=(c==null?'':String(c)); if(/^[=+\-@]/.test(c)&&isNaN(parseFloat(c))) c="'"+c; return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c;}).join(",")).join("\n");
+    const safe=p.name.replace(/[^a-z0-9]+/gi,"_").replace(/^_|_$/g,"")||"estimate";
+
+    try{
+      const zip=new JSZip();
+      zip.file(safe+"_estimate.csv",csv);
+      if(p.photos.length){ const pf=zip.folder("photos");
+        p.photos.forEach((ph,i)=>{ const m=ph.data.match(/^data:(.+?);base64,(.*)$/);
+          if(m){ const ext=m[1].includes("png")?"png":"jpg";
+            const tag=ph.itemId?metaOf(ph.itemId).name.replace(/[^a-z0-9]+/gi,"_").slice(0,32):"site";
+            pf.file(String(i+1).padStart(2,"0")+"_"+tag+"."+ext,m[2],{base64:true}); } });
+      }
+      const blob=await zip.generateAsync({type:"blob"});
+      this.download(blob,safe+"_estimate.zip");
+      this.toast("Exported "+safe+".zip");
+    }catch(e){
+      const blob=new Blob([csv],{type:"text/csv"}); this.download(blob,safe+"_estimate.csv");
+      this.toast("Exported CSV");
+    }
+  },
+  download(blob,name){ const u=URL.createObjectURL(blob); const a=document.createElement("a");
+    a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),1000); }
+};
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* boot */
+UI.render();
+
+/* service worker for offline (self-registering, cache-first) */
+if("serviceWorker" in navigator){
+  const sw=`const C="spark-v6";self.addEventListener("install",e=>{self.skipWaiting()});
+self.addEventListener("activate",e=>{e.waitUntil(self.clients.claim())});
+self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;e.respondWith(
+caches.open(C).then(c=>c.match(e.request).then(r=>r||fetch(e.request).then(res=>{
+try{c.put(e.request,res.clone())}catch(_){}return res}).catch(()=>r))))});`;
+  try{ const u=URL.createObjectURL(new Blob([sw],{type:"application/javascript"}));
+    navigator.serviceWorker.register(u).catch(()=>{}); }catch(e){}
+}
+</script>
+</body>
+</html>
